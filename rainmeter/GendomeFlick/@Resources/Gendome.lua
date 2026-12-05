@@ -18,7 +18,7 @@ local function var(k) return SKIN:GetVariable(k) end
 local function fmtTime(m)
   if not m or m <= 0 then return '--' end
   m = math.floor(m + 0.5)
-  if m >= 1440 then return string.format('%d%s', math.floor(m / 1440), var('TxtDay')) end
+  if m >= 1440 then return string.format('%d %s', math.floor(m / 1440), var('TxtDay')) end
   return string.format('%d:%02d', math.floor(m / 60), m % 60)
 end
 
