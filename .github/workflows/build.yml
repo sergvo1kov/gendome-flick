@@ -62,6 +62,15 @@ jobs:
           releaseDraft: false
           prerelease: false
 
+      - name: Attach Rainmeter widgets to the release
+        if: steps.ver.outputs.release == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/build_rmskin.py GendomeFlick_Rainmeter.rmskin
+          gh release upload "v${{ steps.ver.outputs.version }}" GendomeFlick_Rainmeter.rmskin --clobber
+
       - name: Build
         if: steps.ver.outputs.release != 'true'
         run: npx tauri build
