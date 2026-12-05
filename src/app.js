@@ -79,11 +79,11 @@ function setAccentRgb(r, g, b, r2, g2, b2) {
 	s.setProperty('--blob2', `rgb(${r2}, ${g2}, ${b2})`);
 }
 function accentFor(sum) {
-	if (!sum || sum.soc == null) return setAccentRgb(124, 92, 255, 25, 211, 255);
-	if (sum.mode === 'charging') return setAccentRgb(110, 106, 255, 25, 211, 255);
+	if (!sum || sum.soc == null) return setAccentRgb(46, 210, 160, 255, 181, 71);
+	if (sum.mode === 'charging') return setAccentRgb(40, 190, 255, 120, 255, 214);
 	if (sum.soc <= 20) return setAccentRgb(255, 93, 108, 255, 140, 70);
 	if (sum.soc <= 50) return setAccentRgb(240, 170, 60, 255, 110, 80);
-	return setAccentRgb(46, 210, 140, 25, 190, 255);
+	return setAccentRgb(40, 214, 150, 120, 230, 200);
 }
 
 /* ============================== controls ============================== */
@@ -211,8 +211,10 @@ function go(p, force = false) {
 }
 function moveIndicator() {
 	const a = $('.nav-item.active'); if (!a) { $('#navIndicator').style.opacity = 0; return; }
-	$('#navIndicator').style.opacity = 1;
-	$('#navIndicator').style.transform = `translateY(${a.offsetTop}px)`;
+	const ind = $('#navIndicator');
+	ind.style.opacity = 1;
+	ind.style.width = a.offsetWidth + 'px';
+	ind.style.transform = `translateX(${a.offsetLeft}px)`;
 }
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
 
@@ -232,7 +234,6 @@ function updateChrome() {
 	const pill = $('#devicePill');
 	const online = !!s?.online;
 	pill.classList.toggle('on', snap.loggedIn && online);
-	pill.classList.toggle('demo', false);
 	$('#pillText').textContent = !snap.loggedIn ? 'Не выполнен вход'
 		: !s ? (snap.error ? 'Нет данных' : 'Загрузка…')
 		: `${s.model || s.name || 'Gendome'} · ${online ? 'онлайн' : 'не на связи'}`;
@@ -240,12 +241,10 @@ function updateChrome() {
 	pb.hidden = s?.soc == null;
 	if (s?.soc != null) pb.innerHTML = `<b class="num">${s.soc}%</b>`;
 
-	$('#sideStation').innerHTML = s ? `${esc(s.name || 'Gendome')}<small>${s.wifiVersion ? `Wi-Fi ${esc(s.wifiVersion)} · MCU ${esc(s.mcuVersion || '—')}` : ''}</small>` : '—';
-	const st = $('#syncState');
-	st.classList.toggle('err', !!snap.error);
-	st.classList.toggle('busy', !!refreshing);
-	$('#syncText').textContent = refreshing ? 'Обновляю…' : snap.error ? 'Ошибка обновления' : snap.fetchedAt ? `Обновлено ${ago(snap.fetchedAt)}` : '—';
-	st.title = snap.error || '';
+	const upd = refreshing ? 'обновляю…' : snap.error ? 'ошибка обновления' : snap.fetchedAt ? `обновлено ${ago(snap.fetchedAt)}` : '';
+	if (refreshing) pill.classList.remove('on');
+	pill.classList.toggle('demo', !!snap.error && snap.loggedIn);
+	pill.title = [snap.error, s ? `${s.name || ''} · Wi-Fi ${s.wifiVersion || '—'} · MCU ${s.mcuVersion || '—'}` : ''].filter(Boolean).join('\n');
 	accentFor(s);
 }
 
@@ -283,27 +282,12 @@ async function doLogin() {
 	updateOffline(); rerender();
 }
 
-/* ============================== ring ============================== */
-const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-	<linearGradient id="battGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent-2)"/></linearGradient>
-</defs></svg>`;
-document.body.insertAdjacentHTML('afterbegin', DEFS);
-let ringShown = false;
-function ring(s, size = 196) {
-	const pct = s?.soc ?? 0; const R = 70; const C = 2 * Math.PI * R;
-	const target = C * (1 - Math.min(100, Math.max(0, pct)) / 100);
-	const start = ringShown ? target : C;
-	const label = !s ? 'нет данных' : !s.online ? 'не на связи' : s.mode === 'charging' ? 'заряжается' : s.mode === 'discharging' ? 'разряжается' : 'ожидание';
-	return `<div class="ring ${s?.mode === 'charging' ? 'charging' : ''}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 160 160"><g transform="rotate(-90 80 80)">
-		<circle class="track" cx="80" cy="80" r="${R}" fill="none" stroke-width="6"/>
-		${[30, 22, 15, 10].map((w, i) => `<circle class="glow g${i}" cx="80" cy="80" r="${R}" fill="none" stroke-width="${w}" stroke-dasharray="${C}" stroke-dashoffset="${start}" data-target="${target}"/>`).join('')}
-		<circle class="bar" cx="80" cy="80" r="${R}" fill="none" stroke-width="6" stroke-dasharray="${C}" stroke-dashoffset="${start}" data-target="${target}"/></g></svg>
-		<div class="center"><div class="big num">${s?.soc ?? '—'}<small>${s?.soc != null ? '%' : ''}</small></div><div class="state">${label}</div></div></div>`;
-}
-function animateRings(root) {
+/* ============================== battery tank ============================== */
+let tankShown = false;
+function animateTank(root) {
 	requestAnimationFrame(() => requestAnimationFrame(() => {
-		$$('.ring circle[data-target]', root).forEach((c) => c.setAttribute('stroke-dashoffset', c.dataset.target));
-		ringShown = true;
+		$$('.tank-fill[data-p]', root).forEach((f) => f.style.setProperty('--p', f.dataset.p));
+		tankShown = true;
 	}));
 }
 
@@ -336,41 +320,41 @@ RENDER.home = (el) => {
 	const rem = fmtMin(s.remainingMin);
 	const modeText = !s.online ? 'Станция не на связи' : s.mode === 'charging' ? 'Заряжается' : s.mode === 'discharging' ? 'Работает от батареи' : 'В ожидании';
 	const modeSub = !s.online ? 'Нет связи станции с облаком: проверьте Wi-Fi и интернет.'
-		: s.mode === 'charging' ? (rem ? `До полного заряда ≈ ${rem}` : 'Время до полного заряда уточняется')
-		: s.mode === 'discharging' ? (rem ? `При текущей нагрузке хватит на ≈ ${rem}` : 'Время работы уточняется')
+		: s.mode === 'charging' ? `Заряжается мощностью ${W(s.inputW)} Вт`
+		: s.mode === 'discharging' ? `Нагрузка ${W(s.outputW)} Вт`
 		: 'Нет ни зарядки, ни нагрузки';
-	const chip = (label, on, cls = '') => `<span class="chip ${on ? 'on' : ''} ${cls}"><i></i>${label}</span>`;
-	const gridChip = s.gridPresent == null ? '' : chip(s.gridPresent ? 'Сеть есть' : 'Сети нет', s.gridPresent, s.gridPresent ? '' : 'bad');
-
+	const pct = Math.max(0, Math.min(100, s.soc ?? 0));
+	const stItem = (icon, title, sub, on, onText, offText, bad = false) => `<div class="st-item ${on ? 'on' : bad ? 'bad' : ''}"><div class="ctl-ico">${icon}</div><div class="t">${title}<small>${sub}</small></div><span class="v">${on ? onText : offText}</span></div>`;
 	const hero = h(`<div class="f-hero stagger">
-		<div class="glass lit f-hero-main">${ring(s)}
-			<div><div class="kicker">${esc(s.name || 'Gendome')}</div>
-				<div class="f-mode" style="margin-top:6px">${modeText}</div>
-				<div class="f-mode-sub">${modeSub}</div>
-				<div class="chips">${gridChip}${chip('AC-выход', s.acOutput)}${chip('DC-выход', s.dcOutput)}${chip('Зарядка от сети', s.acInput)}</div>
-			</div>
+		<div class="glass lit f-tank-card">
+			<div class="tank-row"><div><div class="kicker">${esc(s.name || 'Gendome')}</div><div class="f-mode" style="margin-top:6px">${modeText}</div><div class="f-mode-sub">${modeSub}</div></div>${rem ? `<div class="when"><div class="f-mode num">≈ ${rem}</div><div class="f-mode-sub">${s.mode === 'charging' ? 'до полного заряда' : 'до разряда'}</div></div>` : ''}</div>
+			<div class="tank ${s.mode === 'charging' ? 'charging' : ''}"><div class="tank-body"><div class="tank-fill" style="--p:${tankShown ? pct / 100 : 0}" data-p="${pct / 100}"></div>
+				<div class="tank-text"><div class="pct">${s.soc ?? '—'}<small>${s.soc != null ? '%' : ''}</small></div></div></div><div class="tank-cap"></div></div>
 		</div>
-		<div class="glass lit flow">
-			<div class="kicker">Потоки энергии</div>
-			<div class="flow-cols">
-				<div class="flow-col in"><div class="hint" style="margin:0">Вход</div><div class="flow-total num">${W(s.inputW)}<small>Вт</small></div>
-					${flowLine(ICON.plug, 'Сеть', s.acInputW)}${flowLine(ICON.sun, 'Солнце', s.solarW)}${s.windW ? flowLine(ICON.wind, 'Ветер', s.windW) : ''}
-				</div>
-				<div class="flow-col out"><div class="hint" style="margin:0">Выход</div><div class="flow-total num">${W(s.outputW)}<small>Вт</small></div>
-					${flowLine(ICON.ac, 'AC', s.acOutputW)}${flowLine(ICON.usb, 'DC, USB', s.dcOutputW)}
-				</div>
-			</div>
+		<div class="glass lit f-status">
+			<div class="kicker" style="margin:0 0 4px 2px">Состояние</div>
+			${s.gridPresent == null ? '' : stItem(ICON.grid, 'Сеть 220 В', s.gridVoltage != null ? `${s.gridVoltage} В · ${s.gridHz ?? '—'} Гц` : 'нет данных', s.gridPresent, 'есть', 'нет', true)}
+			${stItem(ICON.ac, 'AC-выход', `${W(s.acOutputW)} Вт`, s.acOutput, 'вкл', 'выкл')}
+			${stItem(ICON.dc, 'DC-выход', `${W(s.dcOutputW)} Вт`, s.dcOutput, 'вкл', 'выкл')}
+			${stItem(ICON.plug, 'Зарядка от сети', `до ${W(s.acChargePower)} Вт`, s.acInput, 'вкл', 'выкл')}
 		</div>
 	</div>`);
 	el.appendChild(hero);
+	const flow = h(`<div class="f-flow stagger">
+		<div class="glass lit flow-card in"><div class="flow-head"><div class="kicker">Вход</div><div class="flow-total num">${W(s.inputW)}<small>Вт</small></div></div>
+			<div class="flow-lines">${flowLine(ICON.plug, 'Сеть', s.acInputW)}${flowLine(ICON.sun, 'Солнце', s.solarW)}${s.windW ? flowLine(ICON.wind, 'Ветер', s.windW) : ''}</div></div>
+		<div class="glass lit flow-card out"><div class="flow-head"><div class="kicker">Выход</div><div class="flow-total num">${W(s.outputW)}<small>Вт</small></div></div>
+			<div class="flow-lines">${flowLine(ICON.ac, 'AC', s.acOutputW)}${flowLine(ICON.usb, 'DC, USB', s.dcOutputW)}</div></div>
+	</div>`);
+	el.appendChild(flow);
 
-	const stats = h('<div class="grid g4 mt14 stagger"></div>');
-	stats.appendChild(stat(ICON.grid, 'Сеть на входе', s.gridVoltage != null ? `${s.gridVoltage}<small>В</small>` : '—', s.gridHz ? `${s.gridHz} Гц` : 'нет данных', true));
+
+	const stats = h('<div class="grid g3 mt14 stagger"></div>');
 	stats.appendChild(stat(ICON.cell, 'Батарея', s.packVoltage != null ? `${s.packVoltage.toFixed(1)}<small>В</small>` : '—', s.cellDeltaMv != null ? `разброс ячеек ${s.cellDeltaMv} мВ` : 'нет данных', false, () => go('battery')));
 	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>Вт</small>` : '—', 'максимальная мощность', false, () => go('control')));
 	stats.appendChild(stat(ICON.shield, 'Защита батареи', s.socMin != null ? `${s.socMin}–${s.socMax}<small>%</small>` : '—', 'рабочий диапазон заряда', false, () => go('control')));
 	el.appendChild(stats);
-	animateRings(el);
+	animateTank(el);
 };
 function flowLine(icon, label, w) {
 	return `<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${icon}${label}</span><b class="num">${W(w)} Вт</b></div>`;
@@ -507,13 +491,13 @@ RENDER.control = (el, entering) => {
 	schRow.appendChild(stg);
 	sch.appendChild(schRow);
 
-	const grid = h('<div class="grid g2 stagger"></div>');
-	grid.appendChild(outs);
+	const grid = h('<div class="grid g2 stagger" style="align-items:start"></div>');
+	const left = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');
+	left.appendChild(outs); left.appendChild(sch);
 	const right = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');
 	right.appendChild(chg); right.appendChild(prot);
-	grid.appendChild(right);
+	grid.appendChild(left); grid.appendChild(right);
 	el.appendChild(grid);
-	const g2 = h('<div class="grid g2 mt14"></div>'); g2.appendChild(sch); el.appendChild(g2);
 };
 
 /* ------------------------------ battery ------------------------------ */
