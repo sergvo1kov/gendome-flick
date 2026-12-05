@@ -327,5 +327,9 @@ export default {
 	"Инвертор": "Falownik",
 	"Доп. батарея A": "Dod. bateria A",
 	"Доп. батарея B": "Dod. bateria B",
-	"Предупреждения батареи": "Ostrzeżenia baterii"
+	"Предупреждения батареи": "Ostrzeżenia baterii",
+	"Экран станции": "Ekran stacji",
+	"Выключение = яркость 0 %": "Wyłączenie = jasność 0 %",
+	"Экран включён": "Ekran włączony",
+	"Экран выключен": "Ekran wyłączony"
 };

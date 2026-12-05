@@ -582,6 +582,19 @@ RENDER.control = (el, entering) => {
 		return r;
 	};
 	scr.appendChild(slide('Яркость подсветки', '25', s.lightBrightness, 0, 100, '%', (v) => t('Яркость подсветки: {0}%', v)));
+	// the station turns its screen off at 0 % brightness, so on/off is brightness 0 ↔ the last level
+	if (s.screenBrightness > 0) store.set('lastScreen', s.screenBrightness);
+	const scrRow = h(`<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico ${s.screenBrightness > 0 ? 'on' : ''}"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg></div><div><div class="label">${t('Экран станции')}</div><div class="hint">${t('Выключение = яркость 0 %')}</div></div></div></div>`);
+	const scrTg = toggle(s.screenBrightness > 0, async (v, btn) => {
+		btn.classList.add('busy');
+		const level = v ? Math.max(10, store.get('lastScreen', 80)) : 0;
+		const ok = await setProps({ 8: level }, t(v ? 'Экран включён' : 'Экран выключен'));
+		btn.classList.remove('busy');
+		if (!ok) btn.set(!v); else scrRow.querySelector('.ctl-ico').classList.toggle('on', v);
+	});
+	if (offline || s.screenBrightness == null) scrTg.disabled = true;
+	scrRow.appendChild(scrTg);
+	scr.appendChild(scrRow);
 	scr.appendChild(slide('Яркость экрана', '8', s.screenBrightness, 0, 100, '%', (v) => t('Яркость экрана: {0}%', v)));
 	scr.appendChild(slide('Экран гаснет через', '10', s.screenSleep, 0, 60, ' ' + t('мин'), (v) => t('Экран гаснет через {0} мин', v)));
 

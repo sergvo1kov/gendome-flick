@@ -327,5 +327,9 @@ export default {
 	"Инвертор": "Inverter",
 	"Доп. батарея A": "Extra battery A",
 	"Доп. батарея B": "Extra battery B",
-	"Предупреждения батареи": "Battery warnings"
+	"Предупреждения батареи": "Battery warnings",
+	"Экран станции": "Station screen",
+	"Выключение = яркость 0 %": "Off = brightness 0 %",
+	"Экран включён": "Screen on",
+	"Экран выключен": "Screen off"
 };
