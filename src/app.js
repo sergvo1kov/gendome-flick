@@ -619,10 +619,11 @@ RENDER.settings = async (el) => {
 	const ver = isTauri ? await T.app.getVersion().catch(() => '') : '';
 	const ab = card(`<div class="about"><img src="assets/logo.png" alt=""><div><div class="t">Gendome Flick ${ver ? `<span class="hint" style="font-size:13px">v${esc(ver)}</span>` : ''}</div><div class="hint">Монитор и пульт для зарядной станции Gendome.</div><div class="author">Создал <span class="link author-link" data-url="https://github.com/sergvo1kov" title="github.com/sergvo1kov">${ICON.gh}Сергей Волков</span></div></div></div>`);
 	ab.appendChild(h('<p class="hint" style="margin:14px 0 0">Неофициальное приложение, не связано с Gendome. Использует облачный API, который Gendome открыл для Home Assistant.</p>'));
-	right.appendChild(ab);
 
 	grid.appendChild(left); grid.appendChild(right);
 	el.appendChild(grid);
+	ab.classList.add('mt14');
+	el.appendChild(ab);
 	$$('[data-url]', el).forEach((a) => (a.onclick = () => invoke('open_url', { url: a.dataset.url }).catch(() => {})));
 };
 
