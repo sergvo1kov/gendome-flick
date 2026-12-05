@@ -1,6 +1,6 @@
 [package]
 name = "gendome-flick"
-version = "0.1.4"
+version = "0.1.5"
 description = "Gendome Flick — монитор и пульт для зарядной станции Gendome"
 authors = ["sergvo1kov"]
 license = "MIT"

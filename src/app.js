@@ -520,7 +520,7 @@ RENDER.control = (el, entering) => {
 		finally { busyCmd--; }
 	};
 	const scr = card(`<h3>Экран и подсветка <span class="beta">бета</span></h3><p class="sub">Команды идут тем же путём, что и в приложении Gendome. Это неофициальный способ: если Gendome его поменяет, раздел временно перестанет работать.</p>`);
-	const lightPicker = (label, key, cur) => {
+	const lightPicker = (label, keys, cur) => {
 		const r = h(`<div class="ctl-row" style="flex-direction:column;align-items:stretch;gap:10px"><div class="label">${label}</div><div class="swatches" style="gap:9px"></div></div>`);
 		const box = r.querySelector('.swatches');
 		for (const [v, name, c] of LIGHT) {
@@ -530,15 +530,15 @@ RENDER.control = (el, entering) => {
 			b.onclick = async () => {
 				const prev = box.querySelector('.sel');
 				box.querySelectorAll('.swatch').forEach((x) => x.classList.remove('sel')); b.classList.add('sel');
-				const ok = await setProps({ [key]: v }, `${t(label)}: ${t(name)}`);
+				const ok = await setProps(Object.fromEntries(keys.map((k) => [k, v])), `${t(label)}: ${t(name)}`);
 				if (!ok) { b.classList.remove('sel'); prev?.classList.add('sel'); }
 			};
 			box.appendChild(b);
 		}
 		return r;
 	};
-	scr.appendChild(lightPicker('Подсветка сверху', '181', s.topLight));
-	scr.appendChild(lightPicker('Подсветка снизу', '182', s.bottomLight));
+	// the station drives both light strips together, so they share one picker
+	scr.appendChild(lightPicker('Подсветка', ['181', '182'], s.topLight ?? s.bottomLight));
 	const slide = (label, key, cur, min, max, unit, okFmt) => {
 		const r = h(`<div class="ctl-row" style="flex-direction:column;align-items:stretch;gap:6px"><div class="label">${label}</div></div>`);
 		const rg = range({ min, max, step: 1, value: cur ?? min, unit, onChange: (v) => setProps({ [key]: v }, okFmt(v)) });

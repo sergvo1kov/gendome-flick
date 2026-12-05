@@ -286,5 +286,6 @@ export default {
 	"Экран гаснет через": "Ekran gaśnie po",
 	"Экран гаснет через {0} мин": "Ekran gaśnie po {0} min",
 	"мин": "min",
-	"Облако Gendome не приняло эту команду от Gendome Flick: {0}": "Chmura Gendome nie przyjęła tego polecenia od Gendome Flick: {0}"
+	"Облако Gendome не приняло эту команду от Gendome Flick: {0}": "Chmura Gendome nie przyjęła tego polecenia od Gendome Flick: {0}",
+	"Подсветка": "Podświetlenie"
 };

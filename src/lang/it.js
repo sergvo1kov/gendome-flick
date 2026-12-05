@@ -286,5 +286,6 @@ export default {
 	"Экран гаснет через": "Lo schermo si spegne dopo",
 	"Экран гаснет через {0} мин": "Lo schermo si spegne dopo {0} min",
 	"мин": "min",
-	"Облако Gendome не приняло эту команду от Gendome Flick: {0}": "Il cloud Gendome non ha accettato questo comando da Gendome Flick: {0}"
+	"Облако Gendome не приняло эту команду от Gendome Flick: {0}": "Il cloud Gendome non ha accettato questo comando da Gendome Flick: {0}",
+	"Подсветка": "Luci"
 };
