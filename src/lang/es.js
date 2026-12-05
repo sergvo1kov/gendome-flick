@@ -337,5 +337,9 @@ export default {
 	"Stream Dock может включать выходы, подсветку и экран. Доступ только по ключу, который знают плагины на этом ПК.": "Stream Dock puede encender salidas, luces y pantalla. Solo con una clave que conocen los plugins de este PC.",
 	"Qi": "Qi",
 	"Беспроводная зарядка": "Carga inalámbrica",
-	"DC 12 В": "DC 12 V"
+	"DC 12 В": "DC 12 V",
+	"Прикуриватель": "Mechero",
+	"Автомобильный разъём 12 В": "Toma de coche 12 V",
+	"RV 12 В": "RV 12 V",
+	"Выход RV / XT60, 12 В": "Salida RV / XT60, 12 V"
 };
