@@ -306,9 +306,9 @@ async function doLogin() {
 
 /* ============================== battery tank ============================== */
 let tankShown = false;
-function animateTank(root) {
+function animateTank() {
 	requestAnimationFrame(() => requestAnimationFrame(() => {
-		$$('.tank-fill[data-p]', root).forEach((f) => f.style.setProperty('--p', f.dataset.p));
+		$$('.tank-fill[data-p]', $('#page-home')).forEach((f) => f.style.setProperty('--p', f.dataset.p));
 		tankShown = true;
 	}));
 }
@@ -396,7 +396,7 @@ RENDER.home = (el) => {
 	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>${U.W}</small>` : '—', 'максимальная мощность', false, () => go('control')));
 	stats.appendChild(stat(ICON.shield, 'Защита батареи', s.socMin != null ? `${s.socMin}–${s.socMax}<small>%</small>` : '—', 'рабочий диапазон заряда', false, () => go('control')));
 	el.appendChild(stats);
-	animateTank(el);
+	animateTank();
 };
 function flowLine(icon, label, w) {
 	return `<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${icon}${label}</span><b class="num">${W(w)} ${U.W}</b></div>`;
@@ -908,6 +908,21 @@ RENDER.settings = async (el) => {
 	el.appendChild(ab);
 	$$('[data-url]', el).forEach((a) => (a.onclick = () => invoke('open_url', { url: a.dataset.url }).catch(() => {})));
 };
+
+/* Pages are rebuilt off-screen and swapped in at once, keeping the scroll position:
+   a refresh, a button or new data must never throw the page back to the top. */
+for (const name of Object.keys(RENDER)) {
+	const build = RENDER[name];
+	RENDER[name] = async (target, entering) => {
+		const el = target._real || target;
+		const top = entering ? 0 : el.scrollTop;
+		const shadow = el.cloneNode(false);
+		shadow._real = el;
+		await build(shadow, entering);
+		el.replaceChildren(...shadow.childNodes);
+		el.scrollTop = top;
+	};
+}
 
 /* ============================== data flow ============================== */
 function rerender() {

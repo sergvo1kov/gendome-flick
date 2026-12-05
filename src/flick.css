@@ -187,7 +187,7 @@ html:not(.light) .ambient { background: rgba(var(--tint), var(--tint-a)); }
 html.light .station-off .offline-card { background: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(240, 244, 248, 0.92)); }
 
 /* ports */
-.ports { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px; }
 .adv-power { margin-top: 4px; }
 
 /* charts */
