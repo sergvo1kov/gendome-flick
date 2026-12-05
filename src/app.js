@@ -538,6 +538,56 @@ RENDER.battery = (el) => {
 	el.appendChild(rc);
 };
 
+/* ------------------------------ updates ------------------------------ */
+let appVersion = '';
+let updateInfo = null;
+const semver = (v) => String(v).replace(/^v/, '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+const newerThan = (a, b) => { const x = semver(a); const y = semver(b); for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0); } return false; };
+async function checkUpdates(manual = false) {
+	try {
+		const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+		if (r.status === 404) { updateInfo = { newer: false }; if (manual) toast('Релизов пока нет'); return; }
+		const j = await r.json();
+		const asset = j.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? j.assets?.find((a) => /\.exe$/i.test(a.name));
+		const was = updateInfo?.newer ? updateInfo.version : null;
+		updateInfo = { version: j.tag_name.replace(/^v/, ''), newer: newerThan(j.tag_name, appVersion), url: asset?.browser_download_url ?? j.html_url, notes: j.body ?? '' };
+		$('#updBadge').hidden = !updateInfo.newer;
+		if (manual) toast(updateInfo.newer ? `Доступна версия ${updateInfo.version}` : 'У вас последняя версия');
+		else if (updateInfo.newer && was !== updateInfo.version) {
+			invoke('notify_user', { title: 'Вышло обновление Gendome Flick', body: `Версия ${updateInfo.version}. Обновить можно в Настройках.` }).catch(() => {});
+		}
+	} catch { if (manual) toast('Не удалось проверить обновления', true); }
+}
+function releaseNotesHtml(body = '') {
+	// only the first bullet list: the release notes start with what's new in this version
+	const items = [];
+	for (const l of body.split('\n')) {
+		if (/^\s*-\s+/.test(l)) items.push(l.replace(/^\s*-\s+/, '').replace(/\*\*|`/g, ''));
+		else if (l.trim() && items.length) break;
+	}
+	items.splice(6);
+	return items.length ? `<ul class="update-notes">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
+}
+function updatesCard(el) {
+	const up = card('<h3>Обновления</h3><p class="sub">Новые версии выходят на GitHub. Приложение проверяет их при запуске и каждые 6 часов, а ставит само, без удаления старой версии.</p>');
+	const urow = h(`<div class="card-row" style="border:0;padding:0;margin:0"><div><div class="label">Версия <span class="num">${esc(appVersion || '—')}</span></div><div class="hint">${updateInfo ? (updateInfo.newer ? `Доступна версия ${esc(updateInfo.version)}` : 'У вас последняя версия') : 'Ещё не проверялось'}</div></div></div>`);
+	const chk = h(`<button class="btn ghost sm">${ICON.refresh}Проверить</button>`);
+	chk.onclick = async () => { chk.disabled = true; await checkUpdates(true); chk.disabled = false; RENDER.settings(el); };
+	urow.appendChild(chk); up.appendChild(urow);
+	if (updateInfo?.newer) {
+		const box = h(`<div class="update-box"><div style="flex:1"><div class="label">Вышла версия ${esc(updateInfo.version)}</div>${releaseNotesHtml(updateInfo.notes)}</div></div>`);
+		const dl = h(`<button class="btn primary sm">Обновить</button>`);
+		dl.onclick = async () => {
+			if (!/\.exe$/i.test(updateInfo.url)) return invoke('open_url', { url: updateInfo.url });
+			dl.disabled = true; dl.textContent = 'Скачиваю и устанавливаю…';
+			try { await invoke('update_install', { url: updateInfo.url }); }
+			catch (e) { toast(`Не удалось обновить: ${e}`, true); dl.disabled = false; dl.textContent = 'Обновить'; }
+		};
+		box.appendChild(dl); up.appendChild(box);
+	}
+	return up;
+}
+
 /* ------------------------------ settings ------------------------------ */
 async function saveSettings(patch) {
 	settings = { ...settings, ...patch };
@@ -584,6 +634,7 @@ RENDER.settings = async (el) => {
 	const quit = h('<button class="btn danger sm">Выйти</button>'); quit.onclick = () => invoke('app_quit');
 	app.appendChild(row('Закрыть Gendome Flick', 'Значок исчезнет из трея', quit));
 	left.appendChild(app);
+	left.appendChild(updatesCard(el));
 
 	// notifications
 	const nt = card('<h3>Уведомления</h3><p class="sub">Приходят, даже когда окно закрыто и приложение в трее</p>');
@@ -616,7 +667,7 @@ RENDER.settings = async (el) => {
 	left.appendChild(ap);
 
 	// about
-	const ver = isTauri ? await T.app.getVersion().catch(() => '') : '';
+	const ver = appVersion;
 	const ab = card(`<div class="about"><img src="assets/logo.png" alt=""><div><div class="t">Gendome Flick ${ver ? `<span class="hint" style="font-size:13px">v${esc(ver)}</span>` : ''}</div><div class="hint">Монитор и пульт для зарядной станции Gendome.</div><div class="author">Создал <span class="link author-link" data-url="https://github.com/sergvo1kov" title="github.com/sergvo1kov">${ICON.gh}Сергей Волков</span></div></div></div>`);
 	ab.appendChild(h('<p class="hint" style="margin:14px 0 0">Неофициальное приложение, не связано с Gendome. Использует облачный API, который Gendome открыл для Home Assistant.</p>'));
 
@@ -655,6 +706,12 @@ async function boot() {
 	}
 	go('home', true);
 	requestAnimationFrame(moveIndicator);
+	window.addEventListener('resize', moveIndicator);
+	if (isTauri) {
+		try { appVersion = await T.app.getVersion(); } catch {}
+		setTimeout(() => checkUpdates(false), 4000);
+		setInterval(() => checkUpdates(false), 6 * 3600 * 1000);
+	}
 	setInterval(updateChrome, 30000);
 }
 boot();

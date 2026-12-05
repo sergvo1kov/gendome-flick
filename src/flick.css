@@ -169,3 +169,7 @@ html:not(.light) .ambient { background: rgba(var(--tint), var(--tint-a)); }
 .tank-row .when { text-align: right; }
 .device-pill { max-width: 320px; }
 .pill-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.topnav .nav-item .badge { position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.update-box { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(var(--amber-rgb), 0.08); box-shadow: inset 0 0 0 1px rgba(var(--amber-rgb), 0.28); margin-top: 12px; }
+.update-notes li::marker { color: var(--amber); }

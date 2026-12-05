@@ -130,6 +130,47 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Download the new installer from this project's GitHub releases and run it in update mode
+/// (silent, keeps settings and login, restarts the app afterwards).
+#[tauri::command]
+async fn update_install(app: AppHandle, url: String) -> Result<(), String> {
+    const ALLOWED: &str = "https://github.com/sergvo1kov/gendome-flick/releases/download/";
+    if !url.starts_with(ALLOWED) || !url.to_ascii_lowercase().ends_with(".exe") {
+        return Err("Недопустимый адрес обновления".into());
+    }
+    let bytes = reqwest::Client::builder()
+        .user_agent("Gendome-Flick")
+        .timeout(Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Не удалось скачать обновление: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Не удалось скачать обновление: {e}"))?
+        .bytes()
+        .await
+        .map_err(|e| e.to_string())?;
+    if bytes.len() < 200_000 || &bytes[..2] != b"MZ" {
+        return Err("Скачанный файл не похож на установщик".into());
+    }
+    let path = std::env::temp_dir().join("Gendome-Flick-update.exe");
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+    std::process::Command::new(&path)
+        .args(["/P", "/UPDATE", "/R"])
+        .spawn()
+        .map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+fn notify_user(app: AppHandle, title: String, body: String) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
 #[tauri::command]
 fn app_quit(app: AppHandle) {
     app.exit(0);
@@ -227,6 +268,8 @@ pub fn run() {
             autostart_get,
             autostart_set,
             open_url,
+            update_install,
+            notify_user,
             app_quit
         ])
         .run(tauri::generate_context!())
