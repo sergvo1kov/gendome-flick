@@ -1,0 +1,42 @@
+{
+  "Name": "VO1KOV Gendome",
+  "Description": "Gendome power station on your keys: charge, input and output power, outlets, grid charging, lights and screen. Works through the Gendome Flick app on the same PC. Unofficial, not affiliated with Gendome.",
+  "Category": "Gendome",
+  "com.vo1kov.gendome.soc": {
+    "Name": "Battery",
+    "Tooltip": "Charge level and time left. Press to refresh."
+  },
+  "com.vo1kov.gendome.input": {
+    "Name": "Input power",
+    "Tooltip": "Power coming in from grid and solar."
+  },
+  "com.vo1kov.gendome.output": {
+    "Name": "Output power",
+    "Tooltip": "Power going to your devices."
+  },
+  "com.vo1kov.gendome.acout": {
+    "Name": "AC output",
+    "Tooltip": "Turn the 230 V outlets on or off. Turning off needs a second press."
+  },
+  "com.vo1kov.gendome.dcout": {
+    "Name": "DC output",
+    "Tooltip": "Turn USB, Type-C and 12 V on or off."
+  },
+  "com.vo1kov.gendome.acin": {
+    "Name": "Grid charging",
+    "Tooltip": "Let the station charge from the wall outlet or not."
+  },
+  "com.vo1kov.gendome.light": {
+    "Name": "Lights",
+    "Tooltip": "Press to change the color; knob turns through colors."
+  },
+  "com.vo1kov.gendome.screen": {
+    "Name": "Screen",
+    "Tooltip": "Press to turn the station screen off or on; knob changes brightness."
+  },
+  "com.vo1kov.gendome.charge": {
+    "Name": "Charging power",
+    "Tooltip": "Press to switch 900 / 1500 / 3000 W; knob sets it in 100 W steps."
+  },
+  "Localization": {}
+}

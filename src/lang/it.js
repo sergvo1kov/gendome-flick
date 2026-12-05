@@ -331,5 +331,11 @@ export default {
 	"Экран станции": "Schermo della stazione",
 	"Выключение = яркость 0 %": "Spento = luminosità 0 %",
 	"Экран включён": "Schermo acceso",
-	"Экран выключен": "Schermo spento"
+	"Экран выключен": "Schermo spento",
+	"Данные станции для виджетов": "Dati della stazione per i widget",
+	"Управление из плагинов": "Controllo dai plugin",
+	"Stream Dock может включать выходы, подсветку и экран. Доступ только по ключу, который знают плагины на этом ПК.": "Stream Dock può attivare uscite, luci e schermo. Accesso solo con una chiave nota ai plugin di questo PC.",
+	"Qi": "Qi",
+	"Беспроводная зарядка": "Ricarica wireless",
+	"DC 12 В": "DC 12 V"
 };

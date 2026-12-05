@@ -43,9 +43,13 @@
 
 Установка: скачайте `GendomeFlick_Rainmeter.rmskin` из релиза и откройте его двойным щелчком, или скопируйте папку `GendomeFlick` в `Документы\Rainmeter\Skins`. Цвета, шрифт и адрес API меняются в `@Resources\Variables.inc`.
 
+## Плагин для Stream Dock
+
+Папка [`streamdock/com.vo1kov.gendome.sdPlugin`](streamdock/com.vo1kov.gendome.sdPlugin): заряд, мощность, AC/DC-выходы, зарядка от сети, подсветка, экран и мощность зарядки на кнопках и крутилках Stream Dock. Данные и команды идут через Gendome Flick. Для кнопок-переключателей включите «Настройки → Для виджетов и плагинов → Управление из плагинов».
+
 ## Локальный API
 
-Только чтение и только с этого компьютера (`127.0.0.1`).
+Только с этого компьютера (`127.0.0.1`). Чтение открыто, команды (`POST /api/command`, `POST /api/props`) требуют заголовок `X-Gendome-Flick-Token` с ключом из `%APPDATA%\\com.sergvo1kov.gendome-flick\\api-token.txt`.
 
 | Адрес | Что отдаёт |
 |---|---|

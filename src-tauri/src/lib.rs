@@ -245,6 +245,7 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("gendome-flick"));
+            let dir_for_token = dir.clone();
             let shared = Shared::new(dir);
             app.manage(shared.clone());
 
@@ -272,7 +273,8 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            api::start(shared);
+            let token = api::ensure_token(&dir_for_token);
+            api::start(shared, token);
             tauri::async_runtime::spawn(station::poll_loop(handle.clone()));
 
             if !std::env::args().any(|a| a == "--minimized") {

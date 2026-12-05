@@ -331,5 +331,11 @@ export default {
 	"Экран станции": "Ekran stacji",
 	"Выключение = яркость 0 %": "Wyłączenie = jasność 0 %",
 	"Экран включён": "Ekran włączony",
-	"Экран выключен": "Ekran wyłączony"
+	"Экран выключен": "Ekran wyłączony",
+	"Данные станции для виджетов": "Dane stacji dla widżetów",
+	"Управление из плагинов": "Sterowanie z wtyczek",
+	"Stream Dock может включать выходы, подсветку и экран. Доступ только по ключу, который знают плагины на этом ПК.": "Stream Dock może włączać wyjścia, podświetlenie i ekran. Dostęp tylko z kluczem znanym wtyczkom na tym PC.",
+	"Qi": "Qi",
+	"Беспроводная зарядка": "Ładowanie bezprzewodowe",
+	"DC 12 В": "DC 12 V"
 };

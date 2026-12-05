@@ -28,6 +28,7 @@ pub struct Settings {
     pub notify_grid: bool,
     pub notify_offline: bool,
     pub api_enabled: bool,
+    pub api_control: bool,
     pub api_port: u16,
     pub device_id: Option<String>,
 }
@@ -43,6 +44,7 @@ impl Default for Settings {
             notify_grid: true,
             notify_offline: true,
             api_enabled: true,
+            api_control: true,
             api_port: 47123,
             device_id: None,
         }
@@ -107,6 +109,11 @@ impl Shared {
 
     pub fn summary(&self) -> Value {
         self.snapshot.read().unwrap().get("summary").cloned().unwrap_or(Value::Null)
+    }
+
+    /// Re-read the station a few seconds after a command, so everyone sees the new state.
+    pub fn refresh_soon(&self) {
+        self.wake.notify_one();
     }
 
     /// Ask the poller to refresh now, unless the last fetch was very recent.

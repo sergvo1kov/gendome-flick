@@ -1,0 +1,202 @@
+{
+  "Actions": [
+    {
+      "UUID": "com.vo1kov.gendome.soc",
+      "Name": "Battery",
+      "Tooltip": "Charge level and time left. Press to refresh.",
+      "Icon": "static/action-soc.png",
+      "States": [
+        {
+          "Image": "static/key-soc.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.input",
+      "Name": "Input power",
+      "Tooltip": "Power coming in from grid and solar.",
+      "Icon": "static/action-input.png",
+      "States": [
+        {
+          "Image": "static/key-input.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.output",
+      "Name": "Output power",
+      "Tooltip": "Power going to your devices.",
+      "Icon": "static/action-output.png",
+      "States": [
+        {
+          "Image": "static/key-output.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.acout",
+      "Name": "AC output",
+      "Tooltip": "Turn the 230 V outlets on or off. Turning off needs a second press.",
+      "Icon": "static/action-acout.png",
+      "States": [
+        {
+          "Image": "static/key-acout.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.dcout",
+      "Name": "DC output",
+      "Tooltip": "Turn USB, Type-C and 12 V on or off.",
+      "Icon": "static/action-dcout.png",
+      "States": [
+        {
+          "Image": "static/key-dcout.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.acin",
+      "Name": "Grid charging",
+      "Tooltip": "Let the station charge from the wall outlet or not.",
+      "Icon": "static/action-acin.png",
+      "States": [
+        {
+          "Image": "static/key-acin.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.light",
+      "Name": "Lights",
+      "Tooltip": "Press to change the color; knob turns through colors.",
+      "Icon": "static/action-light.png",
+      "States": [
+        {
+          "Image": "static/key-light.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.screen",
+      "Name": "Screen",
+      "Tooltip": "Press to turn the station screen off or on; knob changes brightness.",
+      "Icon": "static/action-screen.png",
+      "States": [
+        {
+          "Image": "static/key-screen.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    },
+    {
+      "UUID": "com.vo1kov.gendome.charge",
+      "Name": "Charging power",
+      "Tooltip": "Press to switch 900 / 1500 / 3000 W; knob sets it in 100 W steps.",
+      "Icon": "static/action-charge.png",
+      "States": [
+        {
+          "Image": "static/key-charge.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true
+    }
+  ],
+  "SDKVersion": 1,
+  "Author": "VO1KOV",
+  "Name": "VO1KOV Gendome",
+  "Description": "Gendome power station on your keys: charge, input and output power, outlets, grid charging, lights and screen. Works through the Gendome Flick app on the same PC. Unofficial, not affiliated with Gendome.",
+  "Category": "Gendome",
+  "CategoryIcon": "static/category.png",
+  "Icon": "static/plugin.png",
+  "Version": "1.0.0",
+  "CodePathWin": "plugin/index.js",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "3.10.188.226"
+  },
+  "Nodejs": {
+    "Version": "20"
+  },
+  "URL": "https://github.com/sergvo1kov/gendome-flick",
+  "CodePath": "plugin/index.js"
+}

@@ -62,14 +62,15 @@ jobs:
           releaseDraft: false
           prerelease: false
 
-      - name: Attach Rainmeter widgets to the release
+      - name: Attach Rainmeter widgets and the Stream Dock plugin to the release
         if: steps.ver.outputs.release == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python tools/build_rmskin.py GendomeFlick_Rainmeter.rmskin
-          gh release upload "v${{ steps.ver.outputs.version }}" GendomeFlick_Rainmeter.rmskin --clobber
+          python tools/build_streamdock.py VO1KOV_Gendome_StreamDock.zip
+          gh release upload "v${{ steps.ver.outputs.version }}" GendomeFlick_Rainmeter.rmskin VO1KOV_Gendome_StreamDock.zip --clobber
 
       - name: Build
         if: steps.ver.outputs.release != 'true'
