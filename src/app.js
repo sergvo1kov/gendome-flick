@@ -253,7 +253,7 @@ function updateChrome() {
 let peekOffline = false;
 function updateStationOff() {
 	const s = sum();
-	const off = !!(snap.loggedIn && s && !s.online && page !== 'settings' && !peekOffline);
+	const off = !!(snap.loggedIn && s && !s.online && page !== 'settings' && page !== 'history' && !peekOffline);
 	$('#stationOff').hidden = !off;
 	$$('.page').forEach((p) => p.classList.toggle('dimmed', off && p.id === `page-${page}`));
 	if (off && s.updatedAt) $('#offLast').textContent = t('Последние данные от {0}', new Date(s.updatedAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
@@ -369,6 +369,26 @@ RENDER.home = (el) => {
 	el.appendChild(flow);
 
 
+	const P = s.ports || {};
+	const portItems = [
+		...(P.usbA || []).map((w, i) => [ICON.usb, `USB-A ${i + 1}`, w]),
+		...(P.usbC || []).map((w, i) => [ICON.usb, `USB-C ${i + 1}`, w]),
+		[ICON.bolt, t('Беспроводная'), P.wireless],
+		[ICON.dc, t('Авто 12 В'), P.car12v],
+		[ICON.dc, 'DC 12 V', P.dc12v],
+		[ICON.dc, 'DC', P.dc],
+	].filter(([, , w]) => w != null);
+	if (portItems.length) {
+		const pc = h(`<div class="glass lit card mt14"><div class="flow-head"><div class="kicker">${t('Порты')}</div><div class="hint" style="margin:0">${t('мощность по каждому выходу')}</div></div><div class="ports"></div></div>`);
+		const box = pc.querySelector('.ports');
+		for (const [ic, name, w] of portItems) box.appendChild(h(`<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${ic}${name}</span><b class="num">${W(w)} ${U.W}</b></div>`));
+		el.appendChild(pc);
+	}
+	const faultList = activeFaults(s);
+	if (faultList.length) {
+		el.insertBefore(h(`<div class="warn-box" style="margin-bottom:14px">${ICON.warn}<div><b>${t('Станция сообщает о неисправности')}:</b> ${faultList.map((f) => esc(t(f.name))).join(', ')}. ${t('Подробности на вкладке «Батарея».')}</div></div>`), el.querySelector('.f-hero'));
+	}
+
 	const stats = h('<div class="grid g3 mt14 stagger"></div>');
 	stats.appendChild(stat(ICON.cell, 'Батарея', s.packVoltage != null ? `${s.packVoltage.toFixed(1)}<small>${U.V}</small>` : '—', s.cellDeltaMv != null ? t('разброс ячеек {0} мВ', s.cellDeltaMv) : 'нет данных', false, () => go('battery')));
 	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>${U.W}</small>` : '—', 'максимальная мощность', false, () => go('control')));
@@ -384,6 +404,9 @@ function stat(icon, k, v, sub, beta = false, onClick) {
 	if (onClick) el.onclick = onClick;
 	return el;
 }
+
+const FAULT_NAMES = { board: 'Плата управления', board2: 'Плата управления (доп.)', battery: 'Батарея', inverter: 'Инвертор', packA: 'Доп. батарея A', packB: 'Доп. батарея B', batteryWarn: 'Предупреждения батареи' };
+const activeFaults = (s) => Object.entries(s?.faults || {}).filter(([k, b]) => b.length && FAULT_NAMES[k]).map(([k, bits]) => ({ key: k, name: FAULT_NAMES[k], bits }));
 
 /* ------------------------------ control ------------------------------ */
 let busyCmd = 0;
@@ -454,26 +477,38 @@ RENDER.control = (el, entering) => {
 	if (s.buzzer != null) outs.appendChild(sw(ICON.speaker, 'Звуковой сигнал', 'Пищалка станции', 'buzzer', 'SET_BUZZER_ENABLED'));
 	if (offline) outs.appendChild(h(`<div class="warn-box" style="margin-top:14px">${ICON.warn}<div>Станция не на связи с облаком: команды сейчас не дойдут.</div></div>`));
 
-	// charge power
+	// charge power: simple modes for everyone, exact slider for advanced users
 	const chg = card(`<h3>Мощность зарядки от сети</h3><p class="sub">Чем ниже, тем бережнее для батареи и проводки, но дольше зарядка</p>`);
 	const cur = s.acChargePower ?? 900;
-	const pr = range({ min: 100, max: 3000, step: 50, value: Math.min(3000, Math.max(100, cur)), unit: ' Вт', fmt: (v) => v.toLocaleString(locale()) });
-	chg.appendChild(pr);
-	const presets = h('<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"></div>');
-	for (const p of [300, 600, 900, 1500, 2200]) {
-		const b = h(`<button class="btn ghost sm">${p} ${U.W}</button>`); b.onclick = () => pr.set(p); presets.appendChild(b);
-	}
-	chg.appendChild(presets);
-	const chgApply = h('<div class="apply-row"><button class="btn primary">Применить</button></div>');
-	chgApply.firstElementChild.disabled = offline;
-	chgApply.firstElementChild.onclick = async (e) => {
-		const v = pr.value(); const btn = e.currentTarget;
-		if (v === cur) return toast('Уже установлено');
-		btn.disabled = true;
+	const MODES = [{ v: 900, label: 'Бережная', sub: '900 Вт' }, { v: 1500, label: 'Сбалансированная', sub: '1500 Вт' }, { v: 3000, label: 'Максимальная', sub: '3000 Вт' }];
+	const curMode = MODES.find((m) => m.v === cur)?.v ?? 'custom';
+	const applyPower = async (v) => {
+		if (v === (sum()?.acChargePower ?? cur)) { toast('Уже установлено'); return; }
 		await runCommand('SET_AC_CHARGE_POWER', { power: v }, t('Мощность зарядки: {0} Вт', v));
-		btn.disabled = false;
 	};
-	chg.appendChild(chgApply);
+	const adv = h(`<div class="adv-power" ${curMode === 'custom' || store.get('advPower', false) ? '' : 'hidden'}></div>`);
+	const modeSeg = seg([...MODES.map((m) => ({ v: m.v, label: `${t(m.label)}<span class="seg-sub">${W(m.v)} ${U.W}</span>` })), { v: 'custom', label: `${t('Своя')}<span class="seg-sub">${curMode === 'custom' ? `${W(cur)} ${U.W}` : '…'}</span>` }], curMode, (v) => {
+		if (v === 'custom') { adv.hidden = false; return; }
+		applyPower(v);
+	}, 'full tall accent');
+	if (offline) modeSeg.querySelectorAll('button').forEach((b) => (b.disabled = true));
+	chg.appendChild(modeSeg);
+	const pr = range({ min: 500, max: 3000, step: 50, value: Math.min(3000, Math.max(500, cur)), unit: ' ' + U.W, fmt: (v) => v.toLocaleString(locale()) });
+	adv.appendChild(h(`<div class="kicker" style="margin:16px 0 4px">${t('Точная настройка')}</div>`));
+	adv.appendChild(pr);
+	const presets = h('<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"></div>');
+	for (const p of [500, 900, 1500, 2200, 3000]) {
+		const b = h(`<button class="btn ghost sm">${p >= 1000 ? `${(p / 1000).toLocaleString(locale())} ${t('кВт')}` : `${p} ${U.W}`}</button>`); b.onclick = () => pr.set(p); presets.appendChild(b);
+	}
+	adv.appendChild(presets);
+	const chgApply = h(`<div class="apply-row"><button class="btn primary">Применить</button></div>`);
+	chgApply.firstElementChild.disabled = offline;
+	chgApply.firstElementChild.onclick = async (e) => { const btn = e.currentTarget; btn.disabled = true; await applyPower(pr.value()); btn.disabled = false; };
+	adv.appendChild(chgApply);
+	chg.appendChild(adv);
+	const advToggle = h(`<button class="link-btn" style="margin-top:12px">${adv.hidden ? t('Для продвинутых: точная мощность') : t('Скрыть точную настройку')}</button>`);
+	advToggle.onclick = () => { adv.hidden = !adv.hidden; store.set('advPower', !adv.hidden); advToggle.textContent = adv.hidden ? t('Для продвинутых: точная мощность') : t('Скрыть точную настройку'); };
+	chg.appendChild(advToggle);
 
 	// battery protection
 	const prot = card(`<h3>Защита батареи</h3><p class="sub">Станция не будет разряжать батарею ниже нижней границы и заряжать выше верхней</p>`);
@@ -595,6 +630,16 @@ RENDER.battery = (el) => {
 	}
 	el.appendChild(c);
 
+	const diag = card(`<h3>${t('Диагностика')} <span class="beta">бета</span></h3><p class="sub">${t('Сигналы неисправностей, которые передаёт станция. Номера — коды из её протокола.')}</p>`, 'mt14');
+	const F = s.faults || {};
+	const groups = Object.keys(FAULT_NAMES).filter((k) => F[k]);
+	if (!groups.length) diag.appendChild(h(`<p class="hint">${t('Станция не передала данные диагностики.')}</p>`));
+	for (const k of groups) {
+		const bits = F[k];
+		diag.appendChild(h(`<div class="st-item ${bits.length ? 'bad' : 'on'}" style="margin-top:8px"><div class="ctl-ico">${bits.length ? ICON.warn : ICON.shield}</div><div class="t">${esc(t(FAULT_NAMES[k]))}<small>${bits.length ? esc(t('коды: {0}', bits.join(', '))) : ''}</small></div><span class="v">${bits.length ? t('есть сигнал') : t('в норме')}</span></div>`));
+	}
+	el.appendChild(diag);
+
 	const dev = snap.devices?.find((d) => String(d.deviceId) === String(s.deviceId));
 	const raw = dev?.rawProperties || {};
 	const keys = Object.keys(raw).filter((k) => raw[k] !== '' && raw[k] != null).sort((a, b) => parseFloat(a) - parseFloat(b));
@@ -603,6 +648,106 @@ RENDER.battery = (el) => {
 	for (const k of keys) rg.appendChild(h(`<div title="${esc(k)}: ${esc(raw[k])}"><span>${esc(k)}</span><b>${esc(raw[k])}</b></div>`));
 	rc.appendChild(rg);
 	el.appendChild(rc);
+};
+
+/* ------------------------------ history ------------------------------ */
+const isLight = () => document.documentElement.classList.contains('light');
+const SERIES_COLORS = () => (isLight() ? { in: '#1f8fc2', out: '#c97c14', soc: '#1f9e6e' } : { in: '#2fa8d8', out: '#d4891f', soc: '#2bb37f' });
+const GAP_MS = 10 * 60 * 1000;
+let histRange = store.get('histRange', 24);
+
+/** Energy in Wh from power samples; gaps over 10 minutes are not counted. */
+function energyWh(rows, key) {
+	let wh = 0;
+	for (let i = 1; i < rows.length; i++) {
+		const dt = rows[i].t - rows[i - 1].t;
+		if (dt > GAP_MS || rows[i - 1][key] == null) continue;
+		wh += rows[i - 1][key] * (dt / 3600000);
+	}
+	return wh;
+}
+const fmtWh = (wh) => (wh >= 1000 ? `${(wh / 1000).toLocaleString(locale(), { maximumFractionDigits: 2 })} ${t('кВт·ч')}` : `${Math.round(wh)} ${t('Вт·ч')}`);
+
+/** Line chart with a crosshair tooltip. series: [{ key, name, color }]; one y-axis, one unit. */
+function lineChart(rows, series, { yMax, unit, height = 220, from, to }) {
+	const W0 = 1000, H0 = height, L = 46, R = 12, T = 12, B = 26;
+	const x = (tt) => L + ((tt - from) / (to - from)) * (W0 - L - R);
+	const y = (v) => T + (1 - v / yMax) * (H0 - T - B);
+	const ticks = 4;
+	let grid = '';
+	for (let i = 0; i <= ticks; i++) {
+		const v = (yMax / ticks) * i;
+		grid += `<line x1="${L}" x2="${W0 - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ch-axis" text-anchor="end">${Math.round(v)}</text>`;
+	}
+	const span = to - from;
+	const step = span <= 6 * 3600e3 ? 3600e3 : span <= 24 * 3600e3 ? 4 * 3600e3 : 24 * 3600e3;
+	for (let tt = Math.ceil(from / step) * step; tt <= to; tt += step) {
+		const d = new Date(tt);
+		const lab = step >= 24 * 3600e3 ? d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+		grid += `<text x="${x(tt)}" y="${H0 - 6}" class="ch-axis" text-anchor="middle">${lab}</text>`;
+	}
+	let paths = '';
+	for (const sr of series) {
+		let d = '', prev = null;
+		for (const r of rows) {
+			const v = r[sr.key]; if (v == null) { prev = null; continue; }
+			d += `${!prev || r.t - prev > GAP_MS ? 'M' : 'L'}${x(r.t).toFixed(1)},${y(Math.min(v, yMax)).toFixed(1)}`;
+			prev = r.t;
+		}
+		paths += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+	}
+	const legend = series.length > 1 ? `<div class="ch-legend">${series.map((sr) => `<span><i style="background:${sr.color}"></i>${esc(t(sr.name))}</span>`).join('')}</div>` : '';
+	const wrap = h(`<div class="chart">${legend}<div class="ch-box"><svg viewBox="0 0 ${W0} ${H0}" preserveAspectRatio="none" style="height:${height}px">${grid}${paths}<line class="ch-cross" y1="${T}" y2="${H0 - B}" x1="0" x2="0" style="display:none"/></svg><div class="ch-tip" hidden></div></div></div>`);
+	const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.ch-tip'), cross = wrap.querySelector('.ch-cross');
+	const box = wrap.querySelector('.ch-box');
+	box.addEventListener('pointermove', (e) => {
+		if (!rows.length) return;
+		const rc = svg.getBoundingClientRect();
+		const px = ((e.clientX - rc.left) / rc.width) * W0;
+		const tt = from + ((px - L) / (W0 - L - R)) * (to - from);
+		let best = rows[0];
+		for (const r of rows) if (Math.abs(r.t - tt) < Math.abs(best.t - tt)) best = r;
+		if (Math.abs(best.t - tt) > GAP_MS) { tip.hidden = true; cross.style.display = 'none'; return; }
+		cross.setAttribute('x1', x(best.t)); cross.setAttribute('x2', x(best.t)); cross.style.display = '';
+		tip.innerHTML = `<div class="ch-tip-t">${new Date(best.t).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>` +
+			series.map((sr) => `<div><i style="background:${sr.color}"></i>${esc(t(sr.name))}<b>${best[sr.key] == null ? '—' : `${Math.round(best[sr.key]).toLocaleString(locale())} ${unit}`}</b></div>`).join('');
+		tip.hidden = false;
+		const bx = box.getBoundingClientRect();
+		const left = e.clientX - bx.left;
+		tip.style.left = `${Math.min(left + 14, bx.width - tip.offsetWidth - 4)}px`;
+		tip.style.top = '8px';
+	});
+	box.addEventListener('pointerleave', () => { tip.hidden = true; cross.style.display = 'none'; });
+	return wrap;
+}
+
+RENDER.history = async (el) => {
+	let rows = [];
+	try { rows = (await invoke('get_history', { hours: histRange })) || []; } catch {}
+	el.innerHTML = '';
+	el.appendChild(pageHead('История', 'Копится на этом компьютере, пока Gendome Flick запущен. Хранится 7 дней.', seg([{ v: 6, label: t('6 ч') }, { v: 24, label: t('24 ч') }, { v: 168, label: t('7 дн') }], histRange, (v) => { histRange = v; store.set('histRange', v); RENDER.history(el); })));
+	const to = Date.now(), from = to - histRange * 3600e3;
+	if (rows.length < 2) {
+		el.appendChild(card(`<h3>${t('Пока мало данных')}</h3><p class="sub" style="margin:0">${t('Графики появятся, когда приложение соберёт хотя бы несколько минут данных станции.')}</p>`));
+		return;
+	}
+	const C = SERIES_COLORS();
+	const tiles = h('<div class="grid g4 stagger"></div>');
+	const socs = rows.map((r) => r.soc).filter((v) => v != null);
+	tiles.appendChild(stat(ICON.plug, 'Получено от сети', fmtWh(energyWh(rows, 'grid')), t('за выбранный период')));
+	tiles.appendChild(stat(ICON.sun, 'Получено от солнца', fmtWh(energyWh(rows, 'solar')), t('за выбранный период')));
+	tiles.appendChild(stat(ICON.ac, 'Отдано нагрузке', fmtWh(energyWh(rows, 'out')), t('за выбранный период')));
+	tiles.appendChild(stat(ICON.cell, 'Заряд', socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}<small>%</small>` : '—', t('минимум и максимум')));
+	el.appendChild(tiles);
+
+	const c1 = card(`<h3>${t('Заряд')}, %</h3>`, 'mt14');
+	c1.appendChild(lineChart(rows, [{ key: 'soc', name: 'Заряд', color: C.soc }], { yMax: 100, unit: '%', height: 180, from, to }));
+	el.appendChild(c1);
+	const maxP = Math.max(100, ...rows.map((r) => Math.max(r.in ?? 0, r.out ?? 0)));
+	const nice = [200, 500, 1000, 1500, 2000, 3000, 4000, 6000].find((v) => v >= maxP) ?? Math.ceil(maxP / 1000) * 1000;
+	const c2 = card(`<h3>${t('Мощность')}, ${U.W}</h3>`, 'mt14');
+	c2.appendChild(lineChart(rows, [{ key: 'in', name: 'Вход', color: C.in }, { key: 'out', name: 'Выход', color: C.out }], { yMax: nice, unit: U.W, height: 220, from, to }));
+	el.appendChild(c2);
 };
 
 /* ------------------------------ updates ------------------------------ */

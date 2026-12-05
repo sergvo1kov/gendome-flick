@@ -4,6 +4,7 @@
 mod api;
 mod i18n;
 mod cloud;
+mod history;
 mod station;
 mod tray;
 
@@ -100,6 +101,12 @@ async fn set_schedule_enabled(sh: Sh<'_>, device_id: String, enabled: bool) -> R
         .set_schedule_enabled(&device_id, enabled)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_history(sh: Sh<'_>, hours: u64) -> Vec<history::Sample> {
+    let from = cloud::now_ms().saturating_sub(hours.clamp(1, 24 * 7) * 3600 * 1000);
+    sh.history.since(from)
 }
 
 #[tauri::command]
@@ -297,6 +304,7 @@ pub fn run() {
             set_properties,
             get_schedule,
             set_schedule_enabled,
+            get_history,
             get_settings,
             set_settings,
             api_info,

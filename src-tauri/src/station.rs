@@ -11,6 +11,7 @@ use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Notify;
 
 use crate::cloud::{now_ms, Cloud, CloudError};
+use crate::history::History;
 use crate::i18n::{tr, trf};
 use crate::tray;
 
@@ -50,6 +51,7 @@ impl Default for Settings {
 
 pub struct Shared {
     pub cloud: Cloud,
+    pub history: History,
     pub settings: RwLock<Settings>,
     settings_path: PathBuf,
     pub snapshot: RwLock<Value>,
@@ -69,6 +71,7 @@ impl Shared {
             .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
             .unwrap_or_default();
         Arc::new(Self {
+            history: History::new(dir.clone()),
             cloud: Cloud::new(dir),
             settings: RwLock::new(settings),
             settings_path,
@@ -172,6 +175,39 @@ fn parse_utc(s: &str) -> Option<u64> {
     }
 }
 
+/// Fault/warning bitmasks: data points 168, 170–176 arrive as "168_1"… flags.
+fn faults(raw: &Value) -> Value {
+    let groups = [(168, "board"), (169, "board2"), (170, "battery"), (171, "inverter"), (172, "packA"), (174, "packB"), (176, "batteryWarn")];
+    let mut out = serde_json::Map::new();
+    let Some(obj) = raw.as_object() else { return Value::Object(out) };
+    for (key, name) in groups {
+        let mut bits: Vec<u32> = Vec::new();
+        let mut known = false;
+        for (k, v) in obj {
+            if let Some(bit) = k.strip_prefix(&format!("{key}_")) {
+                known = true;
+                if num(Some(v)).unwrap_or(0.0) != 0.0 {
+                    if let Ok(b) = bit.parse::<u32>() {
+                        bits.push(b);
+                    }
+                }
+            } else if k == &key.to_string() {
+                known = true;
+                if let Some(n) = num(Some(v)) {
+                    if n != 0.0 {
+                        bits.push(n as u32);
+                    }
+                }
+            }
+        }
+        if known {
+            bits.sort_unstable();
+            out.insert(name.to_string(), json!(bits));
+        }
+    }
+    Value::Object(out)
+}
+
 /// Flatten one device's cloud state into the fields the UI, tray, widgets and plugins use.
 /// Fields marked `beta` come from undocumented raw data points.
 pub fn summarize(dev: &Value) -> Value {
@@ -259,6 +295,16 @@ pub fn summarize(dev: &Value) -> Value {
         "tempMppt": num(r("48")),
         "tempAmbient": num(r("163")),
         "batteryCurrent": num(r("84")),
+        "ports": {
+            "usbA": [num(r("99")), num(r("100")), num(r("101")), num(r("102"))],
+            "usbC": [num(r("103")), num(r("104"))],
+            "wireless": num(r("105")),
+            "car12v": num(r("59")),
+            "dc12v": num(r("164")),
+            "dc": num(r("106")),
+        },
+        "faults": faults(&raw),
+        "chargeTier": num(r("24")),
         "updateTime": update_time,
         "updatedAt": parse_utc(update_time),
     })
@@ -294,6 +340,7 @@ async fn fetch_once(app: &AppHandle, sh: &Shared) -> bool {
                 .or_else(|| devices.first());
             let summary = dev.map(summarize).unwrap_or(Value::Null);
             notify_changes(app, sh, &summary);
+            sh.history.record(&summary);
             publish(
                 app,
                 sh,

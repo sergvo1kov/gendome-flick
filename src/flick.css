@@ -185,3 +185,32 @@ html:not(.light) .ambient { background: rgba(var(--tint), var(--tint-a)); }
 .station-off { backdrop-filter: blur(calc(4px * var(--blur-k))); }
 .station-off .offline-card { background: linear-gradient(150deg, rgba(28, 40, 46, 0.94), rgba(14, 20, 26, 0.92)); }
 html.light .station-off .offline-card { background: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(240, 244, 248, 0.92)); }
+
+/* ports */
+.ports { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.adv-power { margin-top: 4px; }
+
+/* charts */
+.chart { position: relative; }
+.ch-box { position: relative; }
+.ch-box svg { width: 100%; display: block; overflow: visible; }
+.ch-grid { stroke: rgba(var(--ink), 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ch-axis { fill: var(--text-3); font: 500 11px 'Inter'; }
+.ch-cross { stroke: rgba(var(--ink), 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ch-dot { stroke: rgb(var(--tint)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ch-legend { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12.5px; color: var(--text-2); }
+.ch-legend span, .ch-tip div { display: flex; align-items: center; gap: 6px; }
+.ch-legend i, .ch-tip i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.ch-tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 12px; font-size: 12px; min-width: 150px; background: linear-gradient(150deg, rgba(40, 46, 58, 0.96), rgba(20, 24, 32, 0.96)); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.ch-tip b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.ch-tip-t { color: var(--text-3); margin-bottom: 4px; }
+html.light .ch-tip { background: rgba(255, 255, 255, 0.97); box-shadow: 0 10px 24px rgba(50, 50, 110, 0.18), inset 0 0 0 1px rgba(30, 34, 80, 0.08); }
+
+/* five tabs: keep the title bar within the window */
+.app { grid-template-columns: minmax(0, 1fr); }
+.titlebar { min-width: 0; }
+.topnav { flex: none; }
+.topnav .nav-item { padding: 0 12px; gap: 7px; }
+.device-pill { min-width: 0; flex: 0 1 auto; }
+@media (max-width: 1150px) { .brand-name { display: none; } }
+@media (max-width: 1020px) { .topnav .nav-item span { display: none; } .topnav .nav-item { padding: 0 11px; } }
