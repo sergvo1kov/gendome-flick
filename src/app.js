@@ -689,17 +689,20 @@ function lineChart(rows, series, { yMax, unit, height = 220, from, to }) {
 	const x = (tt) => L + ((tt - from) / (to - from)) * (W0 - L - R);
 	const y = (v) => T + (1 - v / yMax) * (H0 - T - B);
 	const ticks = 4;
-	let grid = '';
+	// the SVG stretches to the card width, so text is HTML on top of it (SVG text would stretch too)
+	let grid = '', labels = '';
+	const pctX = (px) => (px / W0) * 100, pctY = (py) => (py / H0) * 100;
 	for (let i = 0; i <= ticks; i++) {
 		const v = (yMax / ticks) * i;
-		grid += `<line x1="${L}" x2="${W0 - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ch-axis" text-anchor="end">${Math.round(v)}</text>`;
+		grid += `<line x1="${L}" x2="${W0 - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/>`;
+		labels += `<span class="ch-axis ch-y" style="top:${pctY(y(v))}%;right:${100 - pctX(L - 8)}%">${Math.round(v).toLocaleString(locale())}</span>`;
 	}
 	const span = to - from;
 	const step = span <= 6 * 3600e3 ? 3600e3 : span <= 24 * 3600e3 ? 4 * 3600e3 : 24 * 3600e3;
 	for (let tt = Math.ceil(from / step) * step; tt <= to; tt += step) {
 		const d = new Date(tt);
 		const lab = step >= 24 * 3600e3 ? d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-		grid += `<text x="${x(tt)}" y="${H0 - 6}" class="ch-axis" text-anchor="middle">${lab}</text>`;
+		labels += `<span class="ch-axis ch-x" style="left:${pctX(x(tt))}%">${lab}</span>`;
 	}
 	let paths = '';
 	for (const sr of series) {
@@ -712,7 +715,7 @@ function lineChart(rows, series, { yMax, unit, height = 220, from, to }) {
 		paths += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
 	}
 	const legend = series.length > 1 ? `<div class="ch-legend">${series.map((sr) => `<span><i style="background:${sr.color}"></i>${esc(t(sr.name))}</span>`).join('')}</div>` : '';
-	const wrap = h(`<div class="chart">${legend}<div class="ch-box"><svg viewBox="0 0 ${W0} ${H0}" preserveAspectRatio="none" style="height:${height}px">${grid}${paths}<line class="ch-cross" y1="${T}" y2="${H0 - B}" x1="0" x2="0" style="display:none"/></svg><div class="ch-tip" hidden></div></div></div>`);
+	const wrap = h(`<div class="chart">${legend}<div class="ch-box"><svg viewBox="0 0 ${W0} ${H0}" preserveAspectRatio="none" style="height:${height}px">${grid}${paths}<line class="ch-cross" y1="${T}" y2="${H0 - B}" x1="0" x2="0" style="display:none"/></svg>${labels}<div class="ch-tip" hidden></div></div></div>`);
 	const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.ch-tip'), cross = wrap.querySelector('.ch-cross');
 	const box = wrap.querySelector('.ch-box');
 	box.addEventListener('pointermove', (e) => {

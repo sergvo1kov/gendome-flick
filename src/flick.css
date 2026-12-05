@@ -195,7 +195,9 @@ html.light .station-off .offline-card { background: linear-gradient(150deg, rgba
 .ch-box { position: relative; }
 .ch-box svg { width: 100%; display: block; overflow: visible; }
 .ch-grid { stroke: rgba(var(--ink), 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ch-axis { fill: var(--text-3); font: 500 11px 'Inter'; }
+.ch-axis { position: absolute; color: var(--text-3); font: 500 11px/1 'Inter'; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.ch-y { transform: translateY(-50%); text-align: right; }
+.ch-x { bottom: 2px; transform: translateX(-50%); }
 .ch-cross { stroke: rgba(var(--ink), 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ch-dot { stroke: rgb(var(--tint)); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .ch-legend { display: flex; gap: 16px; margin: 0 0 8px; font-size: 12.5px; color: var(--text-2); }
