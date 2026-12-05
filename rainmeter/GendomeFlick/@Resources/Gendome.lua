@@ -25,8 +25,9 @@ end
 local function fmtW(w)
   if not w then return '--' end
   w = math.floor(w + 0.5)
-  if w >= 1000 then return string.format('%.1f k', w / 1000) end
-  return tostring(w)
+  local unit = ' ' .. var('UnitW')
+  if w >= 1000 then return string.format('%.1f', w / 1000) .. ' ' .. var('UnitK') .. var('UnitW') end
+  return tostring(w) .. unit
 end
 
 local function frac(v, max)
@@ -54,7 +55,7 @@ function Update()
   local maxW = tonumber(var('MaxPower')) or 3000
 
   local inW, outW, rem = num(s, 'inputW'), num(s, 'outputW'), num(s, 'remainingMin')
-  set('Soc', soc); set('SocText', math.floor(soc + 0.5) .. '%'); set('SocFrac', frac(soc, 100))
+  set('Soc', soc); set('SocText', math.floor(soc + 0.5) .. ' %'); set('SocFrac', frac(soc, 100))
   set('InText', fmtW(inW)); set('InFrac', frac(inW, maxW))
   set('OutText', fmtW(outW)); set('OutFrac', frac(outW, maxW))
   set('TimeText', online and fmtTime(rem) or '--')
