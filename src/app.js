@@ -1,0 +1,675 @@
+// Gendome Flick — UI
+const T = globalThis.__TAURI__;
+const isTauri = !!T?.core;
+const REPO = 'sergvo1kov/gendome-flick';
+
+/* ============================== helpers ============================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const invoke = (cmd, args) => (isTauri ? T.core.invoke(cmd, args) : Promise.reject('Запустите приложение, а не страницу в браузере'));
+const store = {
+	get(k, d) { try { const v = localStorage.getItem('gf.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+	set(k, v) { try { localStorage.setItem('gf.' + k, JSON.stringify(v)); } catch {} },
+};
+const W = (v) => (v == null ? '—' : Math.round(v).toLocaleString('ru-RU'));
+const fmtMin = (m) => {
+	if (m == null || m <= 0) return '';
+	const hh = Math.floor(m / 60), mm = m % 60;
+	if (hh >= 24) { const d = Math.floor(hh / 24); return `${d} д ${hh % 24} ч`; }
+	return hh ? `${hh} ч ${String(mm).padStart(2, '0')} мин` : `${mm} мин`;
+};
+const ago = (ms) => {
+	if (!ms) return '';
+	const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+	if (s < 45) return 'только что';
+	if (s < 3600) return `${Math.round(s / 60)} мин назад`;
+	return new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+};
+document.addEventListener('mousedown', (e) => {
+	if (e.button !== 0 || !e.target.closest('button') || e.target.closest('input, select, textarea')) return;
+	e.preventDefault();
+});
+
+const ICON = {
+	plug: '<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></svg>',
+	sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>',
+	wind: '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7" /></svg>',
+	ac: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M9.5 9v3M14.5 9v3M12 15v.01" /></svg>',
+	dc: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3" /><path d="M7 12h4M15 10v4M13 12h4" /></svg>',
+	usb: '<svg viewBox="0 0 24 24"><path d="M12 3v14M8 7l4-4 4 4M7 11v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2" /><circle cx="12" cy="19" r="2" /></svg>',
+	bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" /></svg>',
+	bolt: '<svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z" /></svg>',
+	grid: '<svg viewBox="0 0 24 24"><path d="M12 2 7 9h10zM9 9l-3 13M15 9l3 13M7.5 15h9M6.6 19h10.8" /></svg>',
+	clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>',
+	refresh: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" /></svg>',
+	warn: '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.01" /></svg>',
+	shield: '<svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /></svg>',
+	cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>',
+	cell: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="17" rx="2" /><path d="M10 2h4" /></svg>',
+	copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>',
+	speaker: '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6" /></svg>',
+	gh: '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>',
+};
+
+/* ------------------------------ appearance ------------------------------ */
+const LOOK_DEFAULT = { theme: 'dark', tint: 42, blur: 100, glow: 100, bg: 'flow' };
+const look = () => ({ ...LOOK_DEFAULT, ...store.get('look', {}) });
+const lightMq = matchMedia('(prefers-color-scheme: light)');
+function applyLook(l = look()) {
+	const root = document.documentElement;
+	root.classList.toggle('light', l.theme === 'light' || (l.theme === 'system' && lightMq.matches));
+	root.dataset.bg = l.bg;
+	root.style.setProperty('--blur-k', (l.blur / 100).toFixed(2));
+	root.style.setProperty('--tint-a', (l.tint / 100).toFixed(2));
+	root.style.setProperty('--blob-k', (l.glow / 100).toFixed(2));
+}
+function setLook(patch) { const l = { ...look(), ...patch }; store.set('look', l); applyLook(l); }
+lightMq.addEventListener?.('change', () => applyLook());
+applyLook();
+
+/* accent follows the battery level */
+function setAccentRgb(r, g, b, r2, g2, b2) {
+	const s = document.documentElement.style;
+	s.setProperty('--accent', `rgb(${r}, ${g}, ${b})`);
+	s.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+	s.setProperty('--accent-2', `rgb(${r2}, ${g2}, ${b2})`);
+	s.setProperty('--blob1', `rgb(${r}, ${g}, ${b})`);
+	s.setProperty('--blob2', `rgb(${r2}, ${g2}, ${b2})`);
+}
+function accentFor(sum) {
+	if (!sum || sum.soc == null) return setAccentRgb(124, 92, 255, 25, 211, 255);
+	if (sum.mode === 'charging') return setAccentRgb(110, 106, 255, 25, 211, 255);
+	if (sum.soc <= 20) return setAccentRgb(255, 93, 108, 255, 140, 70);
+	if (sum.soc <= 50) return setAccentRgb(240, 170, 60, 255, 110, 80);
+	return setAccentRgb(46, 210, 140, 25, 190, 255);
+}
+
+/* ============================== controls ============================== */
+function toggle(on, onChange) {
+	const el = h(`<button class="toggle ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}"></button>`);
+	el.addEventListener('click', () => { const v = !el.classList.contains('on'); el.classList.toggle('on', v); el.setAttribute('aria-checked', v); onChange(v, el); });
+	el.set = (v) => { el.classList.toggle('on', !!v); el.setAttribute('aria-checked', !!v); };
+	return el;
+}
+function seg(options, value, onChange, cls = '') {
+	const el = h(`<div class="seg ${cls}"><i class="thumb"></i></div>`);
+	const thumb = el.firstElementChild;
+	const place = (animate = true) => {
+		const b = el.querySelector('button.active');
+		if (!b) { thumb.style.opacity = 0; return; }
+		thumb.style.opacity = 1;
+		if (!animate) thumb.style.transition = 'none';
+		thumb.style.width = b.offsetWidth + 'px';
+		thumb.style.transform = `translateX(${b.offsetLeft}px)`;
+		if (!animate) requestAnimationFrame(() => (thumb.style.transition = ''));
+	};
+	for (const o of options) {
+		const b = h(`<button class="${o.v === value ? 'active' : ''}">${o.label}</button>`);
+		b.addEventListener('click', () => {
+			if (b.classList.contains('active')) return;
+			el.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+			b.classList.add('active'); place(); onChange(o.v);
+		});
+		el.appendChild(b);
+	}
+	new ResizeObserver(() => place(false)).observe(el);
+	return el;
+}
+function range({ min, max, step = 1, value, fmt = (v) => v, unit = '', onInput, onChange }) {
+	const wrap = h(`<div class="range-row"><div class="range"><input type="range" min="${min}" max="${max}" step="${step}" value="${value}"></div><div class="range-val num"></div></div>`);
+	const input = wrap.querySelector('input'); const box = wrap.querySelector('.range'); const out = wrap.querySelector('.range-val');
+	const sync = () => {
+		const v = Number(input.value); box.style.setProperty('--p', ((v - min) / (max - min)) * 100 + '%');
+		out.innerHTML = `${fmt(v)}${unit ? `<small>${unit}</small>` : ''}`;
+	};
+	input.addEventListener('input', () => { sync(); onInput?.(Number(input.value)); });
+	input.addEventListener('change', () => onChange?.(Number(input.value)));
+	sync();
+	wrap.value = () => Number(input.value);
+	wrap.set = (v) => { input.value = v; sync(); };
+	return wrap;
+}
+function card(inner = '', cls = '') { return h(`<div class="glass lit card ${cls}">${inner}</div>`); }
+function row(label, hint, control) {
+	const r = h(`<div class="card-row"><div><div class="label">${label}</div>${hint ? `<div class="hint">${hint}</div>` : ''}</div></div>`);
+	if (control) r.appendChild(control);
+	return r;
+}
+
+document.addEventListener('pointermove', (e) => {
+	const g = e.target.closest?.('.glass.lit'); if (!g) return;
+	const r = g.getBoundingClientRect();
+	g.style.setProperty('--mx', e.clientX - r.left + 'px'); g.style.setProperty('--my', e.clientY - r.top + 'px');
+});
+
+function toast(text, err = false) {
+	const t = h(`<div class="toast ${err ? 'err' : ''}"><i></i><span>${esc(text)}</span></div>`);
+	$('#toasts').appendChild(t);
+	setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, err ? 5200 : 2400);
+}
+function openSheet(title, body, foot) {
+	const sheet = $('#sheet'); const scrim = $('#scrim');
+	sheet.innerHTML = `<div class="sheet-head"><h2>${title}</h2><button class="icon-btn" data-x><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="sheet-body"></div><div class="sheet-foot"></div>`;
+	sheet.querySelector('.sheet-body').appendChild(body);
+	if (foot) sheet.querySelector('.sheet-foot').appendChild(foot); else sheet.querySelector('.sheet-foot').remove();
+	sheet.style.width = 'min(560px, calc(100vw - 60px))';
+	sheet.hidden = false; scrim.hidden = false; sheet.classList.remove('out'); scrim.classList.remove('out');
+	let closed = false;
+	const close = () => {
+		if (closed) return; closed = true;
+		sheet.classList.add('out'); scrim.classList.add('out');
+		setTimeout(() => { sheet.hidden = true; scrim.hidden = true; sheet.innerHTML = ''; }, 220);
+		document.removeEventListener('keydown', onEsc);
+		sheet._onClose?.();
+	};
+	const onEsc = (e) => { if (e.key === 'Escape') close(); };
+	document.addEventListener('keydown', onEsc);
+	sheet.querySelector('[data-x]').onclick = close; scrim.onclick = close;
+	return close;
+}
+function confirmSheet(title, text, okLabel, danger = false) {
+	return new Promise((resolve) => {
+		const foot = h(`<div style="display:flex;gap:10px"><button class="btn ghost">Отмена</button><button class="btn ${danger ? 'danger' : 'primary'}">${okLabel}</button></div>`);
+		let done = false;
+		const close = openSheet(title, h(`<div style="color:var(--text-2);font-weight:400;line-height:1.55">${text}</div>`), foot);
+		$('#sheet')._onClose = () => { if (!done) resolve(false); $('#sheet')._onClose = null; };
+		const [no, yes] = foot.querySelectorAll('button');
+		no.onclick = () => close();
+		yes.onclick = () => { done = true; resolve(true); close(); };
+	});
+}
+
+/* ============================== state ============================== */
+let snap = { loggedIn: false, loading: true, devices: [], summary: null };
+let settings = null;
+let login = { busy: false, error: '' };
+const sum = () => snap.summary;
+
+/* ============================== navigation ============================== */
+let page = 'home';
+const RENDER = {};
+function go(p, force = false) {
+	if (p === page && !force) return;
+	const prev = $(`#page-${page}`); const next = $(`#page-${p}`);
+	const swap = () => {
+		$$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === p));
+		moveIndicator();
+		if (prev && prev !== next) { prev.classList.remove('enter', 'leave'); prev.hidden = true; }
+		page = p;
+		RENDER[p]?.(next, true);
+		next.hidden = false; next.scrollTop = 0;
+		next.classList.remove('enter'); void next.offsetWidth; next.classList.add('enter');
+		clearTimeout(next._enterT); next._enterT = setTimeout(() => next.classList.remove('enter'), 950);
+		updateOffline();
+	};
+	if (prev && prev !== next && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		try { document.startViewTransition(swap); return; } catch {}
+	}
+	swap();
+}
+function moveIndicator() {
+	const a = $('.nav-item.active'); if (!a) { $('#navIndicator').style.opacity = 0; return; }
+	$('#navIndicator').style.opacity = 1;
+	$('#navIndicator').style.transform = `translateY(${a.offsetTop}px)`;
+}
+$$('.nav-item').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
+
+if (isTauri) {
+	const w = T.window.getCurrentWindow();
+	$('#winMin').onclick = () => w.minimize();
+	$('#winMax').onclick = () => w.toggleMaximize();
+	$('#winClose').onclick = () => w.close();
+} else {
+	document.body.classList.add('web');
+	$('.win-controls').style.visibility = 'hidden';
+}
+
+/* ============================== chrome: pill, sidebar, offline ============================== */
+function updateChrome() {
+	const s = sum();
+	const pill = $('#devicePill');
+	const online = !!s?.online;
+	pill.classList.toggle('on', snap.loggedIn && online);
+	pill.classList.toggle('demo', false);
+	$('#pillText').textContent = !snap.loggedIn ? 'Не выполнен вход'
+		: !s ? (snap.error ? 'Нет данных' : 'Загрузка…')
+		: `${s.model || s.name || 'Gendome'} · ${online ? 'онлайн' : 'не на связи'}`;
+	const pb = $('#pillBatt');
+	pb.hidden = s?.soc == null;
+	if (s?.soc != null) pb.innerHTML = `<b class="num">${s.soc}%</b>`;
+
+	$('#sideStation').innerHTML = s ? `${esc(s.name || 'Gendome')}<small>${s.wifiVersion ? `Wi-Fi ${esc(s.wifiVersion)} · MCU ${esc(s.mcuVersion || '—')}` : ''}</small>` : '—';
+	const st = $('#syncState');
+	st.classList.toggle('err', !!snap.error);
+	st.classList.toggle('busy', !!refreshing);
+	$('#syncText').textContent = refreshing ? 'Обновляю…' : snap.error ? 'Ошибка обновления' : snap.fetchedAt ? `Обновлено ${ago(snap.fetchedAt)}` : '—';
+	st.title = snap.error || '';
+	accentFor(s);
+}
+
+function updateOffline() {
+	const box = $('#offline');
+	const need = !snap.loggedIn && !snap.loading && page !== 'settings';
+	box.hidden = !need;
+	if (!need) return;
+	$('#offlineTitle').textContent = login.busy ? 'Ждём вход в браузере…' : 'Войдите в аккаунт Gendome';
+	$('#offlineText').innerHTML = login.busy
+		? `<ol class="steps">
+			<li>В браузере войдите в Gendome и нажмите <b>«Разрешить»</b>.</li>
+			<li>Откроется <b>my.home-assistant.io</b>. Если спросит адрес, впишите <code>http://127.0.0.1:8123</code>.</li>
+			<li>Нажмите <b>«Link account»</b>, и приложение само поймает вход.</li>
+		</ol>`
+		: `<p>Gendome Flick берёт данные станции из облака Gendome, как официальное приложение. Нужен ваш аккаунт Gendome.</p>${login.error ? `<p class="err">${esc(login.error)}</p>` : ''}`;
+	const act = $('#offlineActions'); act.innerHTML = '';
+	if (login.busy) {
+		const c = h('<button class="btn ghost">Отмена</button>'); c.onclick = () => invoke('login_cancel'); act.appendChild(c);
+	} else {
+		const b = h(`<button class="btn primary">${ICON.bolt}Войти через браузер</button>`); b.onclick = doLogin; act.appendChild(b);
+	}
+}
+
+async function doLogin() {
+	login = { busy: true, error: '' }; updateOffline();
+	try {
+		await invoke('login');
+		login = { busy: false, error: '' };
+		snap = { ...snap, loggedIn: true, loading: true };
+		toast('Вход выполнен');
+	} catch (e) {
+		login = { busy: false, error: String(e) === 'cancelled' ? '' : String(e) };
+	}
+	updateOffline(); rerender();
+}
+
+/* ============================== ring ============================== */
+const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+	<linearGradient id="battGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent-2)"/></linearGradient>
+</defs></svg>`;
+document.body.insertAdjacentHTML('afterbegin', DEFS);
+let ringShown = false;
+function ring(s, size = 196) {
+	const pct = s?.soc ?? 0; const R = 70; const C = 2 * Math.PI * R;
+	const target = C * (1 - Math.min(100, Math.max(0, pct)) / 100);
+	const start = ringShown ? target : C;
+	const label = !s ? 'нет данных' : !s.online ? 'не на связи' : s.mode === 'charging' ? 'заряжается' : s.mode === 'discharging' ? 'разряжается' : 'ожидание';
+	return `<div class="ring ${s?.mode === 'charging' ? 'charging' : ''}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 160 160"><g transform="rotate(-90 80 80)">
+		<circle class="track" cx="80" cy="80" r="${R}" fill="none" stroke-width="6"/>
+		${[30, 22, 15, 10].map((w, i) => `<circle class="glow g${i}" cx="80" cy="80" r="${R}" fill="none" stroke-width="${w}" stroke-dasharray="${C}" stroke-dashoffset="${start}" data-target="${target}"/>`).join('')}
+		<circle class="bar" cx="80" cy="80" r="${R}" fill="none" stroke-width="6" stroke-dasharray="${C}" stroke-dashoffset="${start}" data-target="${target}"/></g></svg>
+		<div class="center"><div class="big num">${s?.soc ?? '—'}<small>${s?.soc != null ? '%' : ''}</small></div><div class="state">${label}</div></div></div>`;
+}
+function animateRings(root) {
+	requestAnimationFrame(() => requestAnimationFrame(() => {
+		$$('.ring circle[data-target]', root).forEach((c) => c.setAttribute('stroke-dashoffset', c.dataset.target));
+		ringShown = true;
+	}));
+}
+
+/* ============================== pages ============================== */
+function pageHead(title, sub, extra) {
+	const el = h(`<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="head-actions" style="display:flex;gap:8px;align-items:center"></div></div>`);
+	if (extra) el.lastElementChild.appendChild(extra);
+	return el;
+}
+let refreshing = false;
+function refreshBtn() {
+	const b = h(`<button class="btn ghost sm">${ICON.refresh}Обновить</button>`);
+	b.onclick = async () => {
+		refreshing = true; updateChrome();
+		await invoke('refresh_now').catch(() => {});
+		setTimeout(() => { refreshing = false; updateChrome(); }, 2500);
+	};
+	return b;
+}
+function noData(el) {
+	el.appendChild(card(`<h3>Нет данных о станции</h3><p class="sub" style="margin:0">${snap.loading ? 'Загружаю данные из облака…' : esc(snap.error || 'На аккаунте не найдено станций.')}</p>`));
+}
+
+RENDER.home = (el) => {
+	el.innerHTML = '';
+	const s = sum();
+	el.appendChild(pageHead('Обзор', s?.updatedAt ? `Данные станции от ${new Date(s.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · облако обновляется раз в минуту` : 'Состояние станции в реальном времени', refreshBtn()));
+	if (!s) return noData(el);
+
+	const rem = fmtMin(s.remainingMin);
+	const modeText = !s.online ? 'Станция не на связи' : s.mode === 'charging' ? 'Заряжается' : s.mode === 'discharging' ? 'Работает от батареи' : 'В ожидании';
+	const modeSub = !s.online ? 'Нет связи станции с облаком: проверьте Wi-Fi и интернет.'
+		: s.mode === 'charging' ? (rem ? `До полного заряда ≈ ${rem}` : 'Время до полного заряда уточняется')
+		: s.mode === 'discharging' ? (rem ? `При текущей нагрузке хватит на ≈ ${rem}` : 'Время работы уточняется')
+		: 'Нет ни зарядки, ни нагрузки';
+	const chip = (label, on, cls = '') => `<span class="chip ${on ? 'on' : ''} ${cls}"><i></i>${label}</span>`;
+	const gridChip = s.gridPresent == null ? '' : chip(s.gridPresent ? 'Сеть есть' : 'Сети нет', s.gridPresent, s.gridPresent ? '' : 'bad');
+
+	const hero = h(`<div class="f-hero stagger">
+		<div class="glass lit f-hero-main">${ring(s)}
+			<div><div class="kicker">${esc(s.name || 'Gendome')}</div>
+				<div class="f-mode" style="margin-top:6px">${modeText}</div>
+				<div class="f-mode-sub">${modeSub}</div>
+				<div class="chips">${gridChip}${chip('AC-выход', s.acOutput)}${chip('DC-выход', s.dcOutput)}${chip('Зарядка от сети', s.acInput)}</div>
+			</div>
+		</div>
+		<div class="glass lit flow">
+			<div class="kicker">Потоки энергии</div>
+			<div class="flow-cols">
+				<div class="flow-col in"><div class="hint" style="margin:0">Вход</div><div class="flow-total num">${W(s.inputW)}<small>Вт</small></div>
+					${flowLine(ICON.plug, 'Сеть', s.acInputW)}${flowLine(ICON.sun, 'Солнце', s.solarW)}${s.windW ? flowLine(ICON.wind, 'Ветер', s.windW) : ''}
+				</div>
+				<div class="flow-col out"><div class="hint" style="margin:0">Выход</div><div class="flow-total num">${W(s.outputW)}<small>Вт</small></div>
+					${flowLine(ICON.ac, 'AC', s.acOutputW)}${flowLine(ICON.usb, 'DC, USB', s.dcOutputW)}
+				</div>
+			</div>
+		</div>
+	</div>`);
+	el.appendChild(hero);
+
+	const stats = h('<div class="grid g4 mt14 stagger"></div>');
+	stats.appendChild(stat(ICON.grid, 'Сеть на входе', s.gridVoltage != null ? `${s.gridVoltage}<small>В</small>` : '—', s.gridHz ? `${s.gridHz} Гц` : 'нет данных', true));
+	stats.appendChild(stat(ICON.cell, 'Батарея', s.packVoltage != null ? `${s.packVoltage.toFixed(1)}<small>В</small>` : '—', s.cellDeltaMv != null ? `разброс ячеек ${s.cellDeltaMv} мВ` : 'нет данных', false, () => go('battery')));
+	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>Вт</small>` : '—', 'максимальная мощность', false, () => go('control')));
+	stats.appendChild(stat(ICON.shield, 'Защита батареи', s.socMin != null ? `${s.socMin}–${s.socMax}<small>%</small>` : '—', 'рабочий диапазон заряда', false, () => go('control')));
+	el.appendChild(stats);
+	animateRings(el);
+};
+function flowLine(icon, label, w) {
+	return `<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${icon}${label}</span><b class="num">${W(w)} Вт</b></div>`;
+}
+function stat(icon, k, v, sub, beta = false, onClick) {
+	const el = h(`<div class="glass lit stat ${onClick ? 'click' : ''}"><div class="k kicker">${icon}${k}${beta ? ' <span class="beta">бета</span>' : ''}</div><div class="v num">${v}</div><div class="hint" style="margin:0">${sub}</div></div>`);
+	if (onClick) el.onclick = onClick;
+	return el;
+}
+
+/* ------------------------------ control ------------------------------ */
+let busyCmd = 0;
+async function runCommand(command, payload, okText) {
+	const s = sum(); if (!s?.deviceId) return false;
+	busyCmd++;
+	try {
+		await invoke('send_command', { deviceId: String(s.deviceId), command, payload });
+		toast(okText || 'Готово');
+		return true;
+	} catch (e) {
+		toast(String(e), true);
+		return false;
+	} finally {
+		busyCmd--;
+	}
+}
+
+let schedule = { loaded: false, enabled: null, error: '' };
+async function loadSchedule() {
+	const s = sum(); if (!s?.deviceId) return;
+	try {
+		const r = await invoke('get_schedule', { deviceId: String(s.deviceId) });
+		const v = r?.status ?? r?.open ?? r?.enabled;
+		schedule = { loaded: true, enabled: v == null ? null : ['1', 'true', 'on'].includes(String(v).toLowerCase()), error: '' };
+	} catch (e) {
+		schedule = { loaded: true, enabled: null, error: String(e) };
+	}
+	if (page === 'control' && !busyCmd) RENDER.control($('#page-control'));
+}
+
+RENDER.control = (el, entering) => {
+	el.innerHTML = '';
+	const s = sum();
+	el.appendChild(pageHead('Управление', 'Команды уходят на станцию через облако Gendome, подтверждение приходит за несколько секунд', refreshBtn()));
+	if (!s) return noData(el);
+	if (entering && !schedule.loaded) loadSchedule();
+	const offline = !s.online;
+
+	const outs = card(`<h3>Выходы и вход</h3><p class="sub">Включение и выключение розеток станции и зарядки от сети</p>`);
+	const sw = (icon, label, hint, key, command, power, confirmOff) => {
+		const on = !!s[key];
+		const r = h(`<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico ${on ? 'on' : ''}">${icon}</div><div><div class="label">${label}</div><div class="hint">${hint}</div></div></div><div style="display:flex;align-items:center;gap:10px"></div></div>`);
+		if (power != null) r.lastElementChild.appendChild(h(`<span class="ctl-power">${W(power)} Вт</span>`));
+		const tg = toggle(on, async (v, btn) => {
+			if (!v && confirmOff) {
+				const ok = await confirmSheet(confirmOff.title, confirmOff.text, 'Выключить', true);
+				if (!ok) { btn.set(true); return; }
+			}
+			btn.classList.add('busy');
+			const ok = await runCommand(command, { enabled: v }, `${label}: ${v ? 'включено' : 'выключено'}`);
+			btn.classList.remove('busy');
+			if (!ok) btn.set(!v); else r.querySelector('.ctl-ico').classList.toggle('on', v);
+		});
+		if (offline || s[key] == null) tg.disabled = true;
+		r.lastElementChild.appendChild(tg);
+		return r;
+	};
+	outs.appendChild(sw(ICON.ac, 'AC-выход 220 В', 'Розетки станции', 'acOutput', 'SET_AC_OUTPUT_ENABLED', s.acOutputW, {
+		title: 'Выключить AC-выход?',
+		text: 'Розетки станции обесточатся. Если станция подключена к квартире через АВР как резерв, то при отключении света квартира останется без питания, пока выход снова не включат.',
+	}));
+	outs.appendChild(sw(ICON.dc, 'DC-выход', 'USB, Type-C и 12 В', 'dcOutput', 'SET_DC_OUTPUT_ENABLED', s.dcOutputW));
+	outs.appendChild(sw(ICON.plug, 'Зарядка от сети (AC-вход)', 'Станция берёт энергию из розетки', 'acInput', 'SET_AC_INPUT_ENABLED', s.acInputW, {
+		title: 'Выключить зарядку от сети?',
+		text: 'Станция перестанет заряжаться от розетки и будет питать нагрузку от батареи.',
+	}));
+	if (s.buzzer != null) outs.appendChild(sw(ICON.speaker, 'Звуковой сигнал', 'Пищалка станции', 'buzzer', 'SET_BUZZER_ENABLED'));
+	if (offline) outs.appendChild(h(`<div class="warn-box" style="margin-top:14px">${ICON.warn}<div>Станция не на связи с облаком: команды сейчас не дойдут.</div></div>`));
+
+	// charge power
+	const chg = card(`<h3>Мощность зарядки от сети</h3><p class="sub">Чем ниже, тем бережнее для батареи и проводки, но дольше зарядка</p>`);
+	const cur = s.acChargePower ?? 900;
+	const pr = range({ min: 100, max: 3000, step: 50, value: Math.min(3000, Math.max(100, cur)), unit: ' Вт', fmt: (v) => v.toLocaleString('ru-RU') });
+	chg.appendChild(pr);
+	const presets = h('<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"></div>');
+	for (const p of [300, 600, 900, 1500, 2200]) {
+		const b = h(`<button class="btn ghost sm">${p} Вт</button>`); b.onclick = () => pr.set(p); presets.appendChild(b);
+	}
+	chg.appendChild(presets);
+	const chgApply = h('<div class="apply-row"><button class="btn primary">Применить</button></div>');
+	chgApply.firstElementChild.disabled = offline;
+	chgApply.firstElementChild.onclick = async (e) => {
+		const v = pr.value(); const btn = e.currentTarget;
+		if (v === cur) return toast('Уже установлено');
+		btn.disabled = true;
+		await runCommand('SET_AC_CHARGE_POWER', { power: v }, `Мощность зарядки: ${v} Вт`);
+		btn.disabled = false;
+	};
+	chg.appendChild(chgApply);
+
+	// battery protection
+	const prot = card(`<h3>Защита батареи</h3><p class="sub">Станция не будет разряжать батарею ниже нижней границы и заряжать выше верхней</p>`);
+	const lo0 = s.socMin ?? 5, hi0 = s.socMax ?? 100;
+	const lo = range({ min: 0, max: 50, step: 1, value: lo0, unit: '%' });
+	const hi = range({ min: 50, max: 100, step: 1, value: hi0, unit: '%' });
+	const dual = h('<div class="dual"></div>');
+	const col = (t, r) => { const c = h(`<div><div class="hint" style="margin:0 0 4px">${t}</div></div>`); c.appendChild(r); return c; };
+	dual.appendChild(col('Не разряжать ниже', lo)); dual.appendChild(col('Не заряжать выше', hi));
+	prot.appendChild(dual);
+	const protApply = h('<div class="apply-row"><button class="btn primary">Применить</button></div>');
+	protApply.firstElementChild.disabled = offline || s.socMin == null;
+	protApply.firstElementChild.onclick = async (e) => {
+		const a = lo.value(), b = hi.value(); const btn = e.currentTarget;
+		if (a >= b) return toast('Нижняя граница должна быть меньше верхней', true);
+		if (a === lo0 && b === hi0) return toast('Уже установлено');
+		btn.disabled = true;
+		await runCommand('SET_BATTERY_PROTECTION_RANGE', { lowerSoc: a, upperSoc: b }, `Защита батареи: ${a}–${b}%`);
+		btn.disabled = false;
+	};
+	prot.appendChild(protApply);
+
+	// schedule
+	const sch = card(`<h3>Зарядка по расписанию</h3><p class="sub">Само расписание (время, мощность) настраивается в приложении Gendome. Здесь его можно включить или выключить.</p>`);
+	const schRow = h(`<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico">${ICON.cal}</div><div><div class="label">Расписание</div><div class="hint">${!schedule.loaded ? 'Загружаю…' : schedule.error ? esc(schedule.error) : schedule.enabled == null ? 'Расписание не задано' : schedule.enabled ? 'Включено' : 'Выключено'}</div></div></div></div>`);
+	const stg = toggle(!!schedule.enabled, async (v, btn) => {
+		btn.classList.add('busy');
+		try {
+			await invoke('set_schedule_enabled', { deviceId: String(s.deviceId), enabled: v });
+			schedule.enabled = v; toast(`Расписание ${v ? 'включено' : 'выключено'}`);
+		} catch (e) { btn.set(!v); toast(String(e), true); }
+		btn.classList.remove('busy');
+	});
+	if (!schedule.loaded || schedule.enabled == null || offline) stg.disabled = true;
+	schRow.appendChild(stg);
+	sch.appendChild(schRow);
+
+	const grid = h('<div class="grid g2 stagger"></div>');
+	grid.appendChild(outs);
+	const right = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');
+	right.appendChild(chg); right.appendChild(prot);
+	grid.appendChild(right);
+	el.appendChild(grid);
+	const g2 = h('<div class="grid g2 mt14"></div>'); g2.appendChild(sch); el.appendChild(g2);
+};
+
+/* ------------------------------ battery ------------------------------ */
+RENDER.battery = (el) => {
+	el.innerHTML = '';
+	const s = sum();
+	el.appendChild(pageHead('Батарея', 'Напряжение ячеек LFP-батареи по данным станции', refreshBtn()));
+	if (!s) return noData(el);
+	const cells = s.cells || [];
+	const top = h('<div class="grid g4 stagger"></div>');
+	const max = cells.length ? Math.max(...cells) : null, min = cells.length ? Math.min(...cells) : null;
+	top.appendChild(stat(ICON.cell, 'Заряд', s.soc != null ? `${s.soc}<small>%</small>` : '—', s.mode === 'charging' ? 'заряжается' : s.mode === 'discharging' ? 'разряжается' : 'ожидание'));
+	top.appendChild(stat(ICON.bolt, 'Напряжение', s.packVoltage != null ? `${s.packVoltage.toFixed(2)}<small>В</small>` : '—', `сумма ${cells.length} ячеек`, true));
+	top.appendChild(stat(ICON.cell, 'Мин / макс', min != null ? `${min.toFixed(3)}<small>–${max.toFixed(3)} В</small>` : '—', 'по ячейкам', true));
+	top.appendChild(stat(ICON.shield, 'Разброс', s.cellDeltaMv != null ? `${s.cellDeltaMv}<small>мВ</small>` : '—', s.cellDeltaMv == null ? '' : s.cellDeltaMv <= 30 ? 'отличная балансировка' : s.cellDeltaMv <= 80 ? 'в норме' : 'стоит понаблюдать', true));
+	el.appendChild(top);
+
+	const c = card(`<h3>Ячейки <span class="beta">бета</span></h3><p class="sub">Расшифровка неофициальная: Gendome не публикует описание этих полей. Шкала от 3,0 до 3,65 В.</p>`, 'mt14');
+	if (!cells.length) c.appendChild(h('<p class="hint">Станция не передала напряжения ячеек.</p>'));
+	else {
+		const grid = h('<div class="cells"></div>');
+		cells.forEach((v, i) => {
+			const p = Math.max(4, Math.min(100, ((v - 3.0) / 0.65) * 100));
+			const cls = v === max && max - min > 0.005 ? 'hi' : v === min && max - min > 0.005 ? 'lo' : '';
+			grid.appendChild(h(`<div class="cell ${cls}"><div class="fill" style="height:${p}%"></div><div class="cn">#${i + 1}</div><div class="cv">${v.toFixed(3)}</div></div>`));
+		});
+		c.appendChild(grid);
+	}
+	el.appendChild(c);
+
+	const dev = snap.devices?.find((d) => String(d.deviceId) === String(s.deviceId));
+	const raw = dev?.rawProperties || {};
+	const keys = Object.keys(raw).filter((k) => raw[k] !== '' && raw[k] != null).sort((a, b) => parseFloat(a) - parseFloat(b));
+	const rc = card(`<h3>Все данные станции <span class="beta">для опытных</span></h3><p class="sub">Сырые точки данных, как их отдаёт облако. Пригодится, чтобы расшифровать новые поля.</p>`, 'mt14');
+	const rg = h('<div class="raw-grid"></div>');
+	for (const k of keys) rg.appendChild(h(`<div title="${esc(k)}: ${esc(raw[k])}"><span>${esc(k)}</span><b>${esc(raw[k])}</b></div>`));
+	rc.appendChild(rg);
+	el.appendChild(rc);
+};
+
+/* ------------------------------ settings ------------------------------ */
+async function saveSettings(patch) {
+	settings = { ...settings, ...patch };
+	try { settings = await invoke('set_settings', { settings }); } catch (e) { toast(String(e), true); }
+}
+RENDER.settings = async (el) => {
+	if (!settings) { try { settings = await invoke('get_settings'); } catch { settings = {}; } }
+	el.innerHTML = '';
+	el.appendChild(pageHead('Настройки'));
+	const grid = h('<div class="grid g2 stagger" style="align-items:start"></div>');
+	const left = h('<div class="grid"></div>'); const right = h('<div class="grid"></div>');
+
+	// account
+	const p = snap.profile || {};
+	const acc = card('<h3>Аккаунт Gendome</h3>');
+	if (snap.loggedIn) {
+		acc.appendChild(row(esc(p.email || p.username || 'Вход выполнен'), p.region ? `Регион ${esc(p.region)}` : '', (() => {
+			const b = h('<button class="btn ghost sm">Выйти</button>');
+			b.onclick = async () => {
+				if (!(await confirmSheet('Выйти из аккаунта?', 'Приложение перестанет получать данные станции, пока вы снова не войдёте.', 'Выйти', true))) return;
+				await invoke('logout').catch(() => {}); snap = { loggedIn: false, devices: [], summary: null }; rerender();
+			};
+			return b;
+		})()));
+		if ((snap.devices || []).length > 1) {
+			const sel = h('<select class="textbox"></select>');
+			for (const d of snap.devices) sel.appendChild(h(`<option value="${esc(d.deviceId)}" ${String(d.deviceId) === String(sum()?.deviceId) ? 'selected' : ''}>${esc(d.name || d.model || d.deviceId)}</option>`));
+			sel.onchange = () => saveSettings({ deviceId: sel.value });
+			acc.appendChild(row('Станция', 'Какую показывать в трее и на обзоре', sel));
+		}
+	} else {
+		const b = h('<button class="btn primary sm">Войти</button>'); b.onclick = () => { go('home'); doLogin(); };
+		acc.appendChild(row('Вход не выполнен', 'Нужен аккаунт Gendome', b));
+	}
+	left.appendChild(acc);
+
+	// app
+	const app = card('<h3>Приложение</h3>');
+	let auto = false; try { auto = await invoke('autostart_get'); } catch {}
+	app.appendChild(row('Запуск вместе с Windows', 'Сразу в трей, без окна', toggle(auto, async (v, b) => { try { b.set(await invoke('autostart_set', { enabled: v })); } catch (e) { b.set(!v); toast(String(e), true); } })));
+	app.appendChild(row('Закрытие окна сворачивает в трей', 'Иначе крестик закрывает приложение', toggle(settings.closeToTray !== false, (v) => saveSettings({ closeToTray: v }))));
+	const pollSeg = seg([{ v: 60, label: '1 мин' }, { v: 120, label: '2 мин' }, { v: 300, label: '5 мин' }], settings.pollSecs || 60, (v) => saveSettings({ pollSecs: v }));
+	app.appendChild(row('Обновлять данные', 'Чаще раза в минуту облако не даёт', pollSeg));
+	const quit = h('<button class="btn danger sm">Выйти</button>'); quit.onclick = () => invoke('app_quit');
+	app.appendChild(row('Закрыть Gendome Flick', 'Значок исчезнет из трея', quit));
+	left.appendChild(app);
+
+	// notifications
+	const nt = card('<h3>Уведомления</h3><p class="sub">Приходят, даже когда окно закрыто и приложение в трее</p>');
+	nt.appendChild(row('Пропала / вернулась сеть <span class="beta">бета</span>', 'По напряжению на входе станции', toggle(settings.notifyGrid !== false, (v) => saveSettings({ notifyGrid: v }))));
+	nt.appendChild(row('Низкий заряд', `Когда заряд опускается ниже ${settings.lowThreshold ?? 20}%`, toggle(settings.notifyLow !== false, (v) => saveSettings({ notifyLow: v }))));
+	const thr = range({ min: 5, max: 60, step: 5, value: settings.lowThreshold ?? 20, unit: '%', onChange: (v) => { saveSettings({ lowThreshold: v }); RENDER.settings(el); } });
+	const thrRow = h('<div class="card-row"></div>'); thrRow.appendChild(thr); nt.appendChild(thrRow);
+	nt.appendChild(row('Станция полностью заряжена', '', toggle(!!settings.notifyFull, (v) => saveSettings({ notifyFull: v }))));
+	nt.appendChild(row('Станция не на связи', 'Нет Wi-Fi или интернета у станции', toggle(settings.notifyOffline !== false, (v) => saveSettings({ notifyOffline: v }))));
+	right.appendChild(nt);
+
+	// local API
+	let info = {}; try { info = await invoke('api_info'); } catch {}
+	const api = card('<h3>Для виджетов и плагинов</h3><p class="sub">Rainmeter и Stream Dock берут данные у Gendome Flick, без своего входа в облако. Доступно только на этом компьютере.</p>');
+	api.appendChild(row('Локальный API', info.error ? esc(info.error) : 'Только чтение', toggle(settings.apiEnabled !== false, (v) => saveSettings({ apiEnabled: v }))));
+	const urlRow = h(`<div class="card-row"><div class="api-url"><span class="code">${esc(info.url || '')}</span></div></div>`);
+	const cp = h(`<button class="icon-btn" title="Скопировать">${ICON.copy}</button>`);
+	cp.onclick = () => navigator.clipboard?.writeText(info.url || '').then(() => toast('Адрес скопирован'), () => toast('Не удалось скопировать', true));
+	urlRow.appendChild(cp);
+	api.appendChild(urlRow);
+	right.appendChild(api);
+
+	// appearance
+	const l = look();
+	const ap = card('<h3>Внешний вид</h3>');
+	ap.appendChild(row('Тема', '', seg([{ v: 'dark', label: 'Тёмная' }, { v: 'light', label: 'Светлая' }, { v: 'system', label: 'Системная' }], l.theme, (v) => setLook({ theme: v }))));
+	ap.appendChild(row('Фон', '', seg([{ v: 'flow', label: 'Поток' }, { v: 'aurora', label: 'Сияние' }, { v: 'pulse', label: 'Пульс' }, { v: 'orbit', label: 'Орбита' }], l.bg, (v) => setLook({ bg: v }))));
+	const tintR = h('<div class="card-row"><div class="label" style="min-width:150px">Затемнение</div></div>'); tintR.appendChild(range({ min: 0, max: 90, value: l.tint, unit: '%', onInput: (v) => setLook({ tint: v }) })); ap.appendChild(tintR);
+	const glowR = h('<div class="card-row"><div class="label" style="min-width:150px">Свечение фона</div></div>'); glowR.appendChild(range({ min: 0, max: 150, value: l.glow, unit: '%', onInput: (v) => setLook({ glow: v }) })); ap.appendChild(glowR);
+	left.appendChild(ap);
+
+	// about
+	const ver = isTauri ? await T.app.getVersion().catch(() => '') : '';
+	const ab = card(`<div class="about"><img src="assets/logo.png" alt=""><div><div class="t">Gendome Flick ${ver ? `<span class="hint" style="font-size:13px">v${esc(ver)}</span>` : ''}</div><div class="hint">Монитор и пульт для зарядной станции Gendome.</div><div class="author">Создал <span class="link author-link" data-url="https://github.com/sergvo1kov" title="github.com/sergvo1kov">${ICON.gh}Сергей Волков</span></div></div></div>`);
+	ab.appendChild(h('<p class="hint" style="margin:14px 0 0">Неофициальное приложение, не связано с Gendome. Использует облачный API, который Gendome открыл для Home Assistant.</p>'));
+	right.appendChild(ab);
+
+	grid.appendChild(left); grid.appendChild(right);
+	el.appendChild(grid);
+	$$('[data-url]', el).forEach((a) => (a.onclick = () => invoke('open_url', { url: a.dataset.url }).catch(() => {})));
+};
+
+/* ============================== data flow ============================== */
+function rerender() {
+	updateChrome();
+	updateOffline();
+	const el = $(`#page-${page}`);
+	// don't yank controls from under the user while a command runs or a slider is held
+	if (page === 'control' && (busyCmd || document.activeElement?.matches?.('input[type=range]'))) return;
+	if (page === 'settings') return; // settings don't depend on live data
+	RENDER[page]?.(el, false);
+}
+function onSnapshot(s) {
+	const prevDev = sum()?.deviceId;
+	snap = s || snap;
+	if (!snap.loggedIn) { schedule = { loaded: false, enabled: null, error: '' }; }
+	if (sum()?.deviceId !== prevDev) schedule = { loaded: false, enabled: null, error: '' };
+	refreshing = false;
+	rerender();
+}
+
+async function boot() {
+	if (isTauri) {
+		await T.event.listen('snapshot', (e) => onSnapshot(e.payload));
+		try { onSnapshot(await invoke('get_snapshot')); } catch {}
+	} else {
+		snap = { loggedIn: false, loading: false, devices: [], summary: null };
+	}
+	go('home', true);
+	requestAnimationFrame(moveIndicator);
+	setInterval(updateChrome, 30000);
+}
+boot();

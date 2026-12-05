@@ -1,0 +1,76 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Tauri CLI
+        run: npm install
+
+      # A release is published automatically when the version in tauri.conf.json has no release yet.
+      - name: Check version
+        id: ver
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && ! gh release view "v$V" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Release notes
+        id: notes
+        if: steps.ver.outputs.release == 'true'
+        shell: bash
+        run: |
+          { echo 'body<<EOF_NOTES'; cat .github/release-notes.md; echo; echo 'EOF_NOTES'; } >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish release
+        if: steps.ver.outputs.release == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Gendome Flick v__VERSION__'
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: false
+          prerelease: false
+
+      - name: Build
+        if: steps.ver.outputs.release != 'true'
+        run: npx tauri build
+
+      - name: Upload installer
+        if: steps.ver.outputs.release != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gendome-Flick-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/gendome-flick.exe
