@@ -73,6 +73,23 @@ async fn send_command(sh: Sh<'_>, device_id: String, command: String, payload: V
 }
 
 #[tauri::command]
+async fn set_properties(
+    sh: Sh<'_>,
+    device_id: String,
+    props: serde_json::Map<String, Value>,
+) -> Result<Value, String> {
+    let res = sh.cloud.set_properties(&device_id, &props).await.map_err(|e| e.to_string());
+    if res.is_ok() {
+        let shared = sh.inner().clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            shared.wake.notify_one();
+        });
+    }
+    res
+}
+
+#[tauri::command]
 async fn get_schedule(sh: Sh<'_>, device_id: String) -> Result<Value, String> {
     sh.cloud.schedule(&device_id).await.map_err(|e| e.to_string())
 }
@@ -277,6 +294,7 @@ pub fn run() {
             login_cancel,
             logout,
             send_command,
+            set_properties,
             get_schedule,
             set_schedule_enabled,
             get_settings,

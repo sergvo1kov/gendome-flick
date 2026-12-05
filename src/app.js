@@ -511,17 +511,44 @@ RENDER.control = (el, entering) => {
 	schRow.appendChild(stg);
 	sch.appendChild(schRow);
 
-	// screen and lights: readable from the cloud, but its API doesn't accept these commands yet
-	const LIGHT = { 255: ['Выкл', '#3a3f48'], 0: ['Белый', '#f4f4f4'], 1: ['Красный', '#ff4d5e'], 2: ['Оранжевый', '#ff9a3c'], 3: ['Жёлтый', '#ffd84a'], 4: ['Зелёный', '#3ddc84'], 5: ['Бирюзовый', '#2ee6d6'], 6: ['Синий', '#3d8bff'], 7: ['Фиолетовый', '#a66bff'] };
-	const lightRow = (label, v) => {
-		const [name, c] = LIGHT[v] ?? [v == null ? '—' : String(v), '#555'];
-		return `<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico"><span class="swatch" style="--c:${c};width:18px;height:18px"></span></div><div><div class="label">${label}</div></div></div><span class="ctl-power">${name}</span></div>`;
+	// screen and lights: written through the same cloud channel the official app uses
+	const LIGHT = [[255, 'Выкл', '#3a3f48'], [0, 'Белый', '#f4f4f4'], [1, 'Красный', '#ff4d5e'], [2, 'Оранжевый', '#ff9a3c'], [3, 'Жёлтый', '#ffd84a'], [4, 'Зелёный', '#3ddc84'], [5, 'Бирюзовый', '#2ee6d6'], [6, 'Синий', '#3d8bff'], [7, 'Фиолетовый', '#a66bff']];
+	const setProps = async (props, okText) => {
+		busyCmd++;
+		try { await invoke('set_properties', { deviceId: String(s.deviceId), props }); toast(okText); return true; }
+		catch (e) { toast(String(e), true); return false; }
+		finally { busyCmd--; }
 	};
-	const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
-	const scr = card(`<h3>Экран и подсветка <span class="beta">бета</span></h3><p class="sub">Текущие настройки станции. Менять их облачный API Gendome пока не даёт, это делается в приложении Gendome.</p>
-		<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico">${ICON.sun}</div><div><div class="label">Яркость экрана</div></div></div><span class="ctl-power">${pct(s.screenBrightness)}</span></div>
-		${lightRow('Подсветка сверху', s.topLight)}${lightRow('Подсветка снизу', s.bottomLight)}
-		<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico">${ICON.sun}</div><div><div class="label">Яркость подсветки</div></div></div><span class="ctl-power">${pct(s.lightBrightness)}</span></div>`);
+	const scr = card(`<h3>Экран и подсветка <span class="beta">бета</span></h3><p class="sub">Команды идут тем же путём, что и в приложении Gendome. Это неофициальный способ: если Gendome его поменяет, раздел временно перестанет работать.</p>`);
+	const lightPicker = (label, key, cur) => {
+		const r = h(`<div class="ctl-row" style="flex-direction:column;align-items:stretch;gap:10px"><div class="label">${label}</div><div class="swatches" style="gap:9px"></div></div>`);
+		const box = r.querySelector('.swatches');
+		for (const [v, name, c] of LIGHT) {
+			const b = h(`<button class="swatch ${v === cur ? 'sel' : ''}" title="${name}" style="--c:${c};width:30px;height:30px"></button>`);
+			if (v === 255) b.innerHTML = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;margin:auto;fill:none;stroke:#fff;stroke-width:2"><path d="M6 6l12 12"/></svg>';
+			b.disabled = offline;
+			b.onclick = async () => {
+				const prev = box.querySelector('.sel');
+				box.querySelectorAll('.swatch').forEach((x) => x.classList.remove('sel')); b.classList.add('sel');
+				const ok = await setProps({ [key]: v }, `${t(label)}: ${t(name)}`);
+				if (!ok) { b.classList.remove('sel'); prev?.classList.add('sel'); }
+			};
+			box.appendChild(b);
+		}
+		return r;
+	};
+	scr.appendChild(lightPicker('Подсветка сверху', '181', s.topLight));
+	scr.appendChild(lightPicker('Подсветка снизу', '182', s.bottomLight));
+	const slide = (label, key, cur, min, max, unit, okFmt) => {
+		const r = h(`<div class="ctl-row" style="flex-direction:column;align-items:stretch;gap:6px"><div class="label">${label}</div></div>`);
+		const rg = range({ min, max, step: 1, value: cur ?? min, unit, onChange: (v) => setProps({ [key]: v }, okFmt(v)) });
+		if (offline || cur == null) rg.querySelector('input').disabled = true;
+		r.appendChild(rg);
+		return r;
+	};
+	scr.appendChild(slide('Яркость подсветки', '25', s.lightBrightness, 0, 100, '%', (v) => t('Яркость подсветки: {0}%', v)));
+	scr.appendChild(slide('Яркость экрана', '8', s.screenBrightness, 0, 100, '%', (v) => t('Яркость экрана: {0}%', v)));
+	scr.appendChild(slide('Экран гаснет через', '10', s.screenSleep, 0, 60, ' ' + t('мин'), (v) => t('Экран гаснет через {0} мин', v)));
 
 	const grid = h('<div class="grid g2 stagger" style="align-items:start"></div>');
 	const left = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');

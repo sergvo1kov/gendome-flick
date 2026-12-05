@@ -24,6 +24,10 @@ use tokio::sync::Mutex;
 use crate::i18n::{tr, trf};
 
 const API_BASE: &str = "https://api.gendome.cloud/aiot-devicecenter/openapi/home-assistant";
+/// The API the official Gendome app uses. Only used for settings the Home Assistant API lacks
+/// (screen and lights); data point numbers are the station's own.
+const APP_BASE: &str = "https://api.gendome.cloud/aiot-server-app";
+pub const APP_PROPS: &[&str] = &["8", "10", "25", "181", "182"];
 const AUTHORIZE_URL: &str = "https://oauth.gendome.cloud/oauth/authorize";
 const TOKEN_URL: &str = "https://oauth.gendome.cloud/oauth/token";
 const REVOKE_URL: &str = "https://oauth.gendome.cloud/oauth/revokeToken";
@@ -363,6 +367,49 @@ impl Cloud {
             tokio::time::sleep(Duration::from_secs(2)).await;
             cmd = self.request(Method::GET, &format!("/commands/{cid}"), None).await?;
         }
+    }
+
+    /// Write station data points (screen brightness/sleep, lights) the way the official app does.
+    /// Never logs the user out on a refusal: this endpoint isn't part of the Home Assistant API.
+    pub async fn set_properties(&self, device_id: &str, props: &serde_json::Map<String, Value>) -> Result<Value, CloudError> {
+        let id = safe_id(device_id)?;
+        if props.is_empty() || props.keys().any(|k| !APP_PROPS.contains(&k.as_str())) {
+            return Err(CloudError::Other(tr("Неизвестная команда")));
+        }
+        let token = self.access_token().await?;
+        let body = json!({ "deviceId": id, "data": Value::Object(props.clone()).to_string() });
+        let resp = self
+            .http
+            .post(format!("{APP_BASE}/user/device/shadow/transparentData/update"))
+            .header("Authorization", format!("bearer {token}"))
+            .header("Accept", "application/json")
+            .header("channel", "ios")
+            .header("platform", "1")
+            .header("merchantid", "100000000000000000")
+            .header("appversion", "2.15.2")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| CloudError::Other(trf("Нет связи с облаком Gendome: {0}", &[&e])))?;
+        let status = resp.status().as_u16();
+        let payload: Value = resp.json().await.unwrap_or(Value::Null);
+        let msg = payload.get("message").and_then(Value::as_str).unwrap_or("").to_string();
+        let refused = || CloudError::Other(trf("Облако Gendome не приняло эту команду от Gendome Flick: {0}", &[&if msg.is_empty() { format!("HTTP {status}") } else { msg.clone() }]));
+        if status == 401 || status == 403 {
+            return Err(refused());
+        }
+        if status == 429 {
+            return Err(CloudError::RateLimited);
+        }
+        if status >= 400 {
+            return Err(CloudError::Other(trf("Облако Gendome: HTTP {0} {1}", &[&status, &msg])));
+        }
+        if let Some(ok) = payload.get("success").and_then(Value::as_bool) {
+            if !ok {
+                return Err(refused());
+            }
+        }
+        Ok(payload)
     }
 
     /// Full browser login. Blocks (in a worker thread) until the code arrives or 5 minutes pass.

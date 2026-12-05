@@ -250,6 +250,7 @@ pub fn summarize(dev: &Value) -> Value {
         // device settings and sensors (data point numbers match the station's own protocol)
         "screenBrightness": num(r("8")),
         "lightBrightness": num(r("25")),
+        "screenSleep": num(r("10")),
         "topLight": num(r("181")),
         "bottomLight": num(r("182")),
         "tempBattery": num(r("81")),

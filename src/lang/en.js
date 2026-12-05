@@ -279,5 +279,12 @@ export default {
 	"датчик температуры станции": "station temperature sensor",
 	"Ток батареи": "Battery current",
 	"А": "A",
-	"плюс — разряд, минус — заряд": "plus = discharging, minus = charging"
+	"плюс — разряд, минус — заряд": "plus = discharging, minus = charging",
+	"Команды идут тем же путём, что и в приложении Gendome. Это неофициальный способ: если Gendome его поменяет, раздел временно перестанет работать.": "Commands go the same way as in the Gendome app. This is unofficial: if Gendome changes it, this section will stop working for a while.",
+	"Яркость подсветки: {0}%": "Light brightness: {0}%",
+	"Яркость экрана: {0}%": "Screen brightness: {0}%",
+	"Экран гаснет через": "Screen turns off after",
+	"Экран гаснет через {0} мин": "Screen turns off after {0} min",
+	"мин": "min",
+	"Облако Gendome не приняло эту команду от Gendome Flick: {0}": "The Gendome cloud didn't accept this command from Gendome Flick: {0}"
 };
