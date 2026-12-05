@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::i18n::trf;
 use crate::station::Shared;
 
 pub fn start(sh: Arc<Shared>) {
@@ -26,7 +27,7 @@ pub fn start(sh: Arc<Shared>) {
             });
         }
         Err(e) => {
-            *sh.api_error.write().unwrap() = Some(format!("Порт {port} занят: {e}"));
+            *sh.api_error.write().unwrap() = Some(trf("Порт {0} занят: {1}", &[&port, &e]));
         }
     }
 }
@@ -69,7 +70,7 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
         return reply(&mut stream, "405 Method Not Allowed", r#"{"error":"read-only API"}"#);
     }
     if !sh.settings().api_enabled {
-        return reply(&mut stream, "503 Service Unavailable", r#"{"error":"API выключен в настройках Gendome Flick"}"#);
+        return reply(&mut stream, "503 Service Unavailable", r#"{"error":"API is disabled in Gendome Flick settings"}"#);
     }
     let snap = sh.snapshot();
     let body: Value = match path.trim_end_matches('/') {

@@ -4,6 +4,8 @@ use serde_json::Value;
 use tauri::image::Image;
 use tauri::AppHandle;
 
+use crate::i18n::{tr, trf};
+
 const SIZE: usize = 32;
 
 // 5×7 bitmap digits, one byte per row, low 5 bits used (MSB = left).
@@ -91,15 +93,15 @@ pub fn fmt_minutes(m: i64) -> String {
     }
     let (h, mm) = (m / 60, m % 60);
     if h > 0 {
-        format!("{h} ч {mm:02} мин")
+        trf("{0} ч {1} мин", &[&h, &format!("{mm:02}")])
     } else {
-        format!("{mm} мин")
+        trf("{0} мин", &[&mm])
     }
 }
 
 fn watts(v: Option<&Value>) -> String {
     match v.and_then(Value::as_f64) {
-        Some(w) => format!("{} Вт", w.round() as i64),
+        Some(w) => trf("{0} Вт", &[&(w.round() as i64)]),
         None => "—".into(),
     }
 }
@@ -131,27 +133,26 @@ pub fn update(app: &AppHandle, summary: &Value, error: Option<&str>) {
     let tip = if summary.is_null() {
         match error {
             Some(e) => format!("Gendome Flick\n{e}"),
-            None => "Gendome Flick — войдите в аккаунт Gendome".to_string(),
+            None => tr("Gendome Flick — войдите в аккаунт Gendome"),
         }
     } else {
         let name = summary.get("name").and_then(Value::as_str).unwrap_or("Gendome");
         let state = if !online {
-            "не на связи".to_string()
+            tr("не на связи")
         } else {
             let rem = fmt_minutes(summary.get("remainingMin").and_then(Value::as_i64).unwrap_or(0));
             match mode {
-                "charging" if !rem.is_empty() => format!("заряжается, ещё {rem}"),
-                "charging" => "заряжается".into(),
-                "discharging" if !rem.is_empty() => format!("разряжается, хватит на {rem}"),
-                "discharging" => "разряжается".into(),
-                _ => "ожидание".into(),
+                "charging" if !rem.is_empty() => trf("заряжается, ещё {0}", &[&rem]),
+                "charging" => tr("заряжается"),
+                "discharging" if !rem.is_empty() => trf("разряжается, хватит на {0}", &[&rem]),
+                "discharging" => tr("разряжается"),
+                _ => tr("ожидание"),
             }
         };
         let pct = soc.map(|s| format!("{s}%")).unwrap_or_else(|| "—".into());
-        format!(
-            "{name}: {pct}, {state}\nВход {} · Выход {}",
-            watts(summary.get("inputW")),
-            watts(summary.get("outputW"))
+        trf(
+            "{0}: {1}, {2}\nВход {3} · Выход {4}",
+            &[&name, &pct, &state, &watts(summary.get("inputW")), &watts(summary.get("outputW"))],
         )
     };
     let _ = tray.set_tooltip(Some(tip));

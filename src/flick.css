@@ -173,3 +173,15 @@ html:not(.light) .ambient { background: rgba(var(--tint), var(--tint-a)); }
 .topnav .nav-item .badge { position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 .update-box { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(var(--amber-rgb), 0.08); box-shadow: inset 0 0 0 1px rgba(var(--amber-rgb), 0.28); margin-top: 12px; }
 .update-notes li::marker { color: var(--amber); }
+
+/* station is offline: dim the page and ask to turn it on */
+.page.dimmed > * { opacity: 0.25; filter: grayscale(0.7); pointer-events: none; transition: opacity 0.5s, filter 0.5s; }
+.station-off { background: transparent; backdrop-filter: none; }
+.station-off .offline-card { width: 480px; }
+.station-off .offline-card p { margin: 0 0 14px; }
+.station-off .hint { margin: -4px 0 20px !important; }
+.radar.off span { border-color: rgba(255, 181, 71, 0.7); }
+.off-ico { width: 46px; height: 46px; fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; }
+.station-off { backdrop-filter: blur(calc(4px * var(--blur-k))); }
+.station-off .offline-card { background: linear-gradient(150deg, rgba(28, 40, 46, 0.94), rgba(14, 20, 26, 0.92)); }
+html.light .station-off .offline-card { background: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(240, 244, 248, 0.92)); }

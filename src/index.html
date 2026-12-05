@@ -46,6 +46,21 @@
 			<section class="page" id="page-battery" hidden></section>
 			<section class="page" id="page-settings" hidden></section>
 
+			<div class="offline station-off" id="stationOff" hidden>
+				<div class="offline-card glass">
+					<div class="radar off"><span></span><span></span><span></span>
+						<svg viewBox="0 0 24 24" class="off-ico"><path d="M12 3v8" /><path d="M7.5 6.2a7.5 7.5 0 1 0 9 0" /></svg>
+					</div>
+					<h2>Станция не на связи</h2>
+					<p>Включите станцию Gendome или проверьте, что она подключена к Wi-Fi. Как только она выйдет на связь, всё заработает само.</p>
+					<p class="hint" id="offLast"></p>
+					<div class="offline-actions">
+						<button class="btn primary" id="offRetry">Проверить снова</button>
+						<button class="btn ghost" id="offPeek">Посмотреть последние данные</button>
+					</div>
+				</div>
+			</div>
+
 			<div class="offline" id="offline" hidden>
 				<div class="offline-card glass">
 					<div class="radar"><span></span><span></span><span></span>

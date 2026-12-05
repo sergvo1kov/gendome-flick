@@ -21,6 +21,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
+use crate::i18n::{tr, trf};
+
 const API_BASE: &str = "https://api.gendome.cloud/aiot-devicecenter/openapi/home-assistant";
 const AUTHORIZE_URL: &str = "https://oauth.gendome.cloud/oauth/authorize";
 const TOKEN_URL: &str = "https://oauth.gendome.cloud/oauth/token";
@@ -68,9 +70,9 @@ pub enum CloudError {
 impl std::fmt::Display for CloudError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CloudError::Auth(m) if m.is_empty() => write!(f, "Нужно войти в аккаунт Gendome"),
-            CloudError::Auth(m) => write!(f, "Вход в Gendome недействителен: {m}"),
-            CloudError::RateLimited => write!(f, "Облако Gendome просит запрашивать реже, подождите минуту"),
+            CloudError::Auth(m) if m.is_empty() => write!(f, "{}", tr("Нужно войти в аккаунт Gendome")),
+            CloudError::Auth(m) => write!(f, "{}", trf("Вход в Gendome недействителен: {0}", &[m])),
+            CloudError::RateLimited => write!(f, "{}", tr("Облако Gendome просит запрашивать реже, подождите минуту")),
             CloudError::Other(m) => write!(f, "{m}"),
         }
     }
@@ -108,7 +110,7 @@ fn safe_id(id: &str) -> Result<&str, CloudError> {
     if !id.is_empty() && id.len() < 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         Ok(id)
     } else {
-        Err(CloudError::Other("Некорректный идентификатор устройства".into()))
+        Err(CloudError::Other(tr("Некорректный идентификатор устройства")))
     }
 }
 
@@ -152,7 +154,7 @@ impl Cloud {
             .form(form)
             .send()
             .await
-            .map_err(|e| CloudError::Other(format!("Нет связи с сервером входа Gendome: {e}")))?;
+            .map_err(|e| CloudError::Other(trf("Нет связи с сервером входа Gendome: {0}", &[&e])))?;
         let status = resp.status().as_u16();
         let body: Value = resp.json().await.unwrap_or(Value::Null);
         let access = body.get("access_token").and_then(Value::as_str);
@@ -167,7 +169,7 @@ impl Cloud {
             return if (400..500).contains(&status) {
                 Err(CloudError::Auth(msg))
             } else {
-                Err(CloudError::Other(format!("Ошибка входа (HTTP {status}) {msg}")))
+                Err(CloudError::Other(trf("Ошибка входа (HTTP {0}) {1}", &[&status, &msg])))
             };
         };
         let refresh = body
@@ -245,7 +247,7 @@ impl Cloud {
             let resp = rb
                 .send()
                 .await
-                .map_err(|e| CloudError::Other(format!("Нет связи с облаком Gendome: {e}")))?;
+                .map_err(|e| CloudError::Other(trf("Нет связи с облаком Gendome: {0}", &[&e])))?;
             let status = resp.status().as_u16();
             let payload: Value = resp.json().await.unwrap_or(Value::Null);
             let msg = payload.get("message").and_then(Value::as_str).unwrap_or("").to_string();
@@ -261,10 +263,10 @@ impl Cloud {
                 return Err(CloudError::RateLimited);
             }
             if status == 403 {
-                return Err(CloudError::Other(format!("Нет прав на это действие: {msg}")));
+                return Err(CloudError::Other(trf("Нет прав на это действие: {0}", &[&msg])));
             }
             if status >= 400 {
-                return Err(CloudError::Other(format!("Облако Gendome: HTTP {status} {msg}")));
+                return Err(CloudError::Other(trf("Облако Gendome: HTTP {0} {1}", &[&status, &msg])));
             }
             if let Some(ok) = payload.get("success").and_then(Value::as_bool) {
                 if !ok {
@@ -281,13 +283,13 @@ impl Cloud {
                         self.drop_tokens().await;
                         return Err(CloudError::Auth(msg));
                     }
-                    return Err(CloudError::Other(if msg.is_empty() { format!("Ошибка облака {code}") } else { msg }));
+                    return Err(CloudError::Other(if msg.is_empty() { trf("Ошибка облака {0}", &[&code]) } else { msg }));
                 }
                 return Ok(payload.get("data").cloned().unwrap_or(Value::Null));
             }
             return Ok(payload);
         }
-        Err(CloudError::Other("Облако Gendome не отвечает".into()))
+        Err(CloudError::Other(tr("Облако Gendome не отвечает")))
     }
 
     pub async fn profile(&self) -> Result<Value, CloudError> {
@@ -316,7 +318,7 @@ impl Cloud {
     /// Send an allow-listed command and wait (up to 30 s) until the station confirms it.
     pub async fn command(&self, device_id: &str, command_type: &str, payload: Value) -> Result<Value, CloudError> {
         if !ALLOWED_COMMANDS.contains(&command_type) {
-            return Err(CloudError::Other("Неизвестная команда".into()));
+            return Err(CloudError::Other(tr("Неизвестная команда")));
         }
         let id = safe_id(device_id)?;
         let body = json!({
@@ -340,22 +342,22 @@ impl Cloud {
                         .and_then(Value::as_str)
                         .map(str::to_string)
                         .unwrap_or_else(|| match status.as_str() {
-                            "TIMEOUT" => "станция не ответила".into(),
-                            "REJECTED" => "команда отклонена".into(),
-                            _ => "команда не выполнена".into(),
+                            "TIMEOUT" => tr("станция не ответила"),
+                            "REJECTED" => tr("команда отклонена"),
+                            _ => tr("команда не выполнена"),
                         });
-                    return Err(CloudError::Other(format!("Станция: {m}")));
+                    return Err(CloudError::Other(trf("Станция: {0}", &[&m])));
                 }
                 _ => {}
             }
             if Instant::now() >= deadline {
-                return Err(CloudError::Other("Станция не подтвердила команду за 30 секунд".into()));
+                return Err(CloudError::Other(tr("Станция не подтвердила команду за 30 секунд")));
             }
             let Some(cid) = cmd.get("commandId").map(|v| match v {
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             }) else {
-                return Err(CloudError::Other("Облако не вернуло номер команды".into()));
+                return Err(CloudError::Other(tr("Облако не вернуло номер команды")));
             };
             let cid = safe_id(&cid)?.to_string();
             tokio::time::sleep(Duration::from_secs(2)).await;
@@ -388,7 +390,7 @@ impl Cloud {
             .append_pair("code_challenge_method", "S256");
 
         let listener = TcpListener::bind(("127.0.0.1", LOGIN_PORT)).map_err(|_| {
-            format!("Порт {LOGIN_PORT} занят другой программой (может, запущен Home Assistant?). Закройте её и попробуйте снова.")
+            trf("Порт {0} занят другой программой (может, запущен Home Assistant?). Закройте её и попробуйте снова.", &[&LOGIN_PORT])
         })?;
         open(url.to_string())?;
 
@@ -485,7 +487,7 @@ fn handle_login_conn(mut stream: TcpStream, tx: mpsc::Sender<LoginMsg>) {
         return;
     }
     let Ok(url) = Url::parse(&format!("http://127.0.0.1{path}")) else {
-        respond(&mut stream, PAGE_WAIT);
+        respond(&mut stream, &tr(PAGE_WAIT));
         return;
     };
     let mut code = None;
@@ -500,13 +502,13 @@ fn handle_login_conn(mut stream: TcpStream, tx: mpsc::Sender<LoginMsg>) {
         }
     }
     if let Some(c) = code {
-        respond(&mut stream, PAGE_OK);
+        respond(&mut stream, &tr(PAGE_OK));
         let _ = tx.send(LoginMsg::Code(c, state));
     } else if let Some(e) = error {
-        respond(&mut stream, PAGE_ERR);
+        respond(&mut stream, &tr(PAGE_ERR));
         let _ = tx.send(LoginMsg::Error(e));
     } else {
-        respond(&mut stream, PAGE_WAIT);
+        respond(&mut stream, &tr(PAGE_WAIT));
     }
 }
 
@@ -530,7 +532,7 @@ fn wait_for_code(listener: TcpListener, expected_state: &str) -> Result<String, 
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            break Err("Код входа не пришёл за 5 минут. Попробуйте ещё раз.".to_string());
+            break Err(tr("Код входа не пришёл за 5 минут. Попробуйте ещё раз."));
         }
         match rx.recv_timeout(left) {
             Ok(LoginMsg::Code(code, state)) => {
@@ -541,14 +543,14 @@ fn wait_for_code(listener: TcpListener, expected_state: &str) -> Result<String, 
             }
             Ok(LoginMsg::Error(e)) => {
                 break Err(if e == "access_denied" {
-                    "Вход отклонён в Gendome.".to_string()
+                    tr("Вход отклонён в Gendome.")
                 } else {
-                    format!("Gendome вернул ошибку: {e}")
+                    trf("Gendome вернул ошибку: {0}", &[&e])
                 })
             }
             Ok(LoginMsg::Cancel) => break Err("cancelled".to_string()),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => break Err("Ошибка ожидания входа".to_string()),
+            Err(mpsc::RecvTimeoutError::Disconnected) => break Err(tr("Ошибка ожидания входа")),
         }
     };
     stop.store(true, Ordering::Relaxed);

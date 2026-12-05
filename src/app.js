@@ -1,4 +1,5 @@
 // Gendome Flick — UI
+import { t, lang, LANGS, setLang, locale, startAutoTranslate, nativeStrings } from './i18n.js';
 const T = globalThis.__TAURI__;
 const isTauri = !!T?.core;
 const REPO = 'sergvo1kov/gendome-flick';
@@ -13,19 +14,20 @@ const store = {
 	get(k, d) { try { const v = localStorage.getItem('gf.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
 	set(k, v) { try { localStorage.setItem('gf.' + k, JSON.stringify(v)); } catch {} },
 };
-const W = (v) => (v == null ? '—' : Math.round(v).toLocaleString('ru-RU'));
+const W = (v) => (v == null ? '—' : Math.round(v).toLocaleString(locale()));
+const U = { W: t('Вт'), V: t('В'), mV: t('мВ'), Hz: t('Гц') };
 const fmtMin = (m) => {
 	if (m == null || m <= 0) return '';
 	const hh = Math.floor(m / 60), mm = m % 60;
-	if (hh >= 24) { const d = Math.floor(hh / 24); return `${d} д ${hh % 24} ч`; }
-	return hh ? `${hh} ч ${String(mm).padStart(2, '0')} мин` : `${mm} мин`;
+	if (hh >= 24) { const d = Math.floor(hh / 24); return t('{0} д {1} ч', d, hh % 24); }
+	return hh ? t('{0} ч {1} мин', hh, String(mm).padStart(2, '0')) : t('{0} мин', mm);
 };
 const ago = (ms) => {
 	if (!ms) return '';
 	const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
 	if (s < 45) return 'только что';
-	if (s < 3600) return `${Math.round(s / 60)} мин назад`;
-	return new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+	if (s < 3600) return t('{0} мин назад', Math.round(s / 60));
+	return new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 };
 document.addEventListener('mousedown', (e) => {
 	if (e.button !== 0 || !e.target.closest('button') || e.target.closest('input, select, textarea')) return;
@@ -236,19 +238,37 @@ function updateChrome() {
 	pill.classList.toggle('on', snap.loggedIn && online);
 	$('#pillText').textContent = !snap.loggedIn ? 'Не выполнен вход'
 		: !s ? (snap.error ? 'Нет данных' : 'Загрузка…')
-		: `${s.model || s.name || 'Gendome'} · ${online ? 'онлайн' : 'не на связи'}`;
+		: `${s.model || s.name || 'Gendome'} · ${t(online ? 'онлайн' : 'не на связи')}`;
 	const pb = $('#pillBatt');
 	pb.hidden = s?.soc == null;
 	if (s?.soc != null) pb.innerHTML = `<b class="num">${s.soc}%</b>`;
 
-	const upd = refreshing ? 'обновляю…' : snap.error ? 'ошибка обновления' : snap.fetchedAt ? `обновлено ${ago(snap.fetchedAt)}` : '';
+	const upd = refreshing ? 'обновляю…' : snap.error ? 'ошибка обновления' : snap.fetchedAt ? t('обновлено {0}', ago(snap.fetchedAt)) : '';
 	if (refreshing) pill.classList.remove('on');
 	pill.classList.toggle('demo', !!snap.error && snap.loggedIn);
 	pill.title = [snap.error, s ? `${s.name || ''} · Wi-Fi ${s.wifiVersion || '—'} · MCU ${s.mcuVersion || '—'}` : ''].filter(Boolean).join('\n');
 	accentFor(s);
 }
 
+let peekOffline = false;
+function updateStationOff() {
+	const s = sum();
+	const off = !!(snap.loggedIn && s && !s.online && page !== 'settings' && !peekOffline);
+	$('#stationOff').hidden = !off;
+	$$('.page').forEach((p) => p.classList.toggle('dimmed', off && p.id === `page-${page}`));
+	if (off && s.updatedAt) $('#offLast').textContent = t('Последние данные от {0}', new Date(s.updatedAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+	else $('#offLast').textContent = '';
+	if (s?.online) peekOffline = false;
+}
+$('#offRetry').onclick = async () => {
+	const b = $('#offRetry'); b.disabled = true;
+	await invoke('refresh_now').catch(() => {});
+	setTimeout(() => (b.disabled = false), 4000);
+};
+$('#offPeek').onclick = () => { peekOffline = true; updateStationOff(); };
+
 function updateOffline() {
+	updateStationOff();
 	const box = $('#offline');
 	const need = !snap.loggedIn && !snap.loading && page !== 'settings';
 	box.hidden = !need;
@@ -314,14 +334,14 @@ function noData(el) {
 RENDER.home = (el) => {
 	el.innerHTML = '';
 	const s = sum();
-	el.appendChild(pageHead('Обзор', s?.updatedAt ? `Данные станции от ${new Date(s.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · облако обновляется раз в минуту` : 'Состояние станции в реальном времени', refreshBtn()));
+	el.appendChild(pageHead('Обзор', s?.updatedAt ? t('Данные станции от {0} · облако обновляется раз в минуту', new Date(s.updatedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })) : 'Состояние станции в реальном времени', refreshBtn()));
 	if (!s) return noData(el);
 
-	const rem = fmtMin(s.remainingMin);
+	const rem = s.online ? fmtMin(s.remainingMin) : '';
 	const modeText = !s.online ? 'Станция не на связи' : s.mode === 'charging' ? 'Заряжается' : s.mode === 'discharging' ? 'Работает от батареи' : 'В ожидании';
 	const modeSub = !s.online ? 'Нет связи станции с облаком: проверьте Wi-Fi и интернет.'
-		: s.mode === 'charging' ? `Заряжается мощностью ${W(s.inputW)} Вт`
-		: s.mode === 'discharging' ? `Нагрузка ${W(s.outputW)} Вт`
+		: s.mode === 'charging' ? t('Заряжается мощностью {0} Вт', W(s.inputW))
+		: s.mode === 'discharging' ? t('Нагрузка {0} Вт', W(s.outputW))
 		: 'Нет ни зарядки, ни нагрузки';
 	const pct = Math.max(0, Math.min(100, s.soc ?? 0));
 	const stItem = (icon, title, sub, on, onText, offText, bad = false) => `<div class="st-item ${on ? 'on' : bad ? 'bad' : ''}"><div class="ctl-ico">${icon}</div><div class="t">${title}<small>${sub}</small></div><span class="v">${on ? onText : offText}</span></div>`;
@@ -333,31 +353,31 @@ RENDER.home = (el) => {
 		</div>
 		<div class="glass lit f-status">
 			<div class="kicker" style="margin:0 0 4px 2px">Состояние</div>
-			${s.gridPresent == null ? '' : stItem(ICON.grid, 'Сеть 220 В', s.gridVoltage != null ? `${s.gridVoltage} В · ${s.gridHz ?? '—'} Гц` : 'нет данных', s.gridPresent, 'есть', 'нет', true)}
-			${stItem(ICON.ac, 'AC-выход', `${W(s.acOutputW)} Вт`, s.acOutput, 'вкл', 'выкл')}
-			${stItem(ICON.dc, 'DC-выход', `${W(s.dcOutputW)} Вт`, s.dcOutput, 'вкл', 'выкл')}
-			${stItem(ICON.plug, 'Зарядка от сети', `до ${W(s.acChargePower)} Вт`, s.acInput, 'вкл', 'выкл')}
+			${s.gridPresent == null || !s.online ? '' : stItem(ICON.grid, 'Сеть 220 В', s.gridVoltage != null ? `${s.gridVoltage} ${U.V} · ${s.gridHz ?? '—'} ${U.Hz}` : 'нет данных', s.gridPresent, 'есть', 'нет', true)}
+			${stItem(ICON.ac, 'AC-выход', `${W(s.acOutputW)} ${U.W}`, s.acOutput, 'вкл', 'выкл')}
+			${stItem(ICON.dc, 'DC-выход', `${W(s.dcOutputW)} ${U.W}`, s.dcOutput, 'вкл', 'выкл')}
+			${stItem(ICON.plug, 'Зарядка от сети', t('до {0} Вт', W(s.acChargePower)), s.acInput, 'вкл', 'выкл')}
 		</div>
 	</div>`);
 	el.appendChild(hero);
 	const flow = h(`<div class="f-flow stagger">
-		<div class="glass lit flow-card in"><div class="flow-head"><div class="kicker">Вход</div><div class="flow-total num">${W(s.inputW)}<small>Вт</small></div></div>
+		<div class="glass lit flow-card in"><div class="flow-head"><div class="kicker">Вход</div><div class="flow-total num">${W(s.inputW)}<small>${U.W}</small></div></div>
 			<div class="flow-lines">${flowLine(ICON.plug, 'Сеть', s.acInputW)}${flowLine(ICON.sun, 'Солнце', s.solarW)}${s.windW ? flowLine(ICON.wind, 'Ветер', s.windW) : ''}</div></div>
-		<div class="glass lit flow-card out"><div class="flow-head"><div class="kicker">Выход</div><div class="flow-total num">${W(s.outputW)}<small>Вт</small></div></div>
+		<div class="glass lit flow-card out"><div class="flow-head"><div class="kicker">Выход</div><div class="flow-total num">${W(s.outputW)}<small>${U.W}</small></div></div>
 			<div class="flow-lines">${flowLine(ICON.ac, 'AC', s.acOutputW)}${flowLine(ICON.usb, 'DC, USB', s.dcOutputW)}</div></div>
 	</div>`);
 	el.appendChild(flow);
 
 
 	const stats = h('<div class="grid g3 mt14 stagger"></div>');
-	stats.appendChild(stat(ICON.cell, 'Батарея', s.packVoltage != null ? `${s.packVoltage.toFixed(1)}<small>В</small>` : '—', s.cellDeltaMv != null ? `разброс ячеек ${s.cellDeltaMv} мВ` : 'нет данных', false, () => go('battery')));
-	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>Вт</small>` : '—', 'максимальная мощность', false, () => go('control')));
+	stats.appendChild(stat(ICON.cell, 'Батарея', s.packVoltage != null ? `${s.packVoltage.toFixed(1)}<small>${U.V}</small>` : '—', s.cellDeltaMv != null ? t('разброс ячеек {0} мВ', s.cellDeltaMv) : 'нет данных', false, () => go('battery')));
+	stats.appendChild(stat(ICON.bolt, 'Зарядка от сети', s.acChargePower != null ? `${W(s.acChargePower)}<small>${U.W}</small>` : '—', 'максимальная мощность', false, () => go('control')));
 	stats.appendChild(stat(ICON.shield, 'Защита батареи', s.socMin != null ? `${s.socMin}–${s.socMax}<small>%</small>` : '—', 'рабочий диапазон заряда', false, () => go('control')));
 	el.appendChild(stats);
 	animateTank(el);
 };
 function flowLine(icon, label, w) {
-	return `<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${icon}${label}</span><b class="num">${W(w)} Вт</b></div>`;
+	return `<div class="flow-line ${w > 0 ? 'active' : ''}"><span>${icon}${label}</span><b class="num">${W(w)} ${U.W}</b></div>`;
 }
 function stat(icon, k, v, sub, beta = false, onClick) {
 	const el = h(`<div class="glass lit stat ${onClick ? 'click' : ''}"><div class="k kicker">${icon}${k}${beta ? ' <span class="beta">бета</span>' : ''}</div><div class="v num">${v}</div><div class="hint" style="margin:0">${sub}</div></div>`);
@@ -407,14 +427,14 @@ RENDER.control = (el, entering) => {
 	const sw = (icon, label, hint, key, command, power, confirmOff) => {
 		const on = !!s[key];
 		const r = h(`<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico ${on ? 'on' : ''}">${icon}</div><div><div class="label">${label}</div><div class="hint">${hint}</div></div></div><div style="display:flex;align-items:center;gap:10px"></div></div>`);
-		if (power != null) r.lastElementChild.appendChild(h(`<span class="ctl-power">${W(power)} Вт</span>`));
+		if (power != null) r.lastElementChild.appendChild(h(`<span class="ctl-power">${W(power)} ${U.W}</span>`));
 		const tg = toggle(on, async (v, btn) => {
 			if (!v && confirmOff) {
 				const ok = await confirmSheet(confirmOff.title, confirmOff.text, 'Выключить', true);
 				if (!ok) { btn.set(true); return; }
 			}
 			btn.classList.add('busy');
-			const ok = await runCommand(command, { enabled: v }, `${label}: ${v ? 'включено' : 'выключено'}`);
+			const ok = await runCommand(command, { enabled: v }, `${t(label)}: ${t(v ? 'включено' : 'выключено')}`);
 			btn.classList.remove('busy');
 			if (!ok) btn.set(!v); else r.querySelector('.ctl-ico').classList.toggle('on', v);
 		});
@@ -437,11 +457,11 @@ RENDER.control = (el, entering) => {
 	// charge power
 	const chg = card(`<h3>Мощность зарядки от сети</h3><p class="sub">Чем ниже, тем бережнее для батареи и проводки, но дольше зарядка</p>`);
 	const cur = s.acChargePower ?? 900;
-	const pr = range({ min: 100, max: 3000, step: 50, value: Math.min(3000, Math.max(100, cur)), unit: ' Вт', fmt: (v) => v.toLocaleString('ru-RU') });
+	const pr = range({ min: 100, max: 3000, step: 50, value: Math.min(3000, Math.max(100, cur)), unit: ' Вт', fmt: (v) => v.toLocaleString(locale()) });
 	chg.appendChild(pr);
 	const presets = h('<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"></div>');
 	for (const p of [300, 600, 900, 1500, 2200]) {
-		const b = h(`<button class="btn ghost sm">${p} Вт</button>`); b.onclick = () => pr.set(p); presets.appendChild(b);
+		const b = h(`<button class="btn ghost sm">${p} ${U.W}</button>`); b.onclick = () => pr.set(p); presets.appendChild(b);
 	}
 	chg.appendChild(presets);
 	const chgApply = h('<div class="apply-row"><button class="btn primary">Применить</button></div>');
@@ -450,7 +470,7 @@ RENDER.control = (el, entering) => {
 		const v = pr.value(); const btn = e.currentTarget;
 		if (v === cur) return toast('Уже установлено');
 		btn.disabled = true;
-		await runCommand('SET_AC_CHARGE_POWER', { power: v }, `Мощность зарядки: ${v} Вт`);
+		await runCommand('SET_AC_CHARGE_POWER', { power: v }, t('Мощность зарядки: {0} Вт', v));
 		btn.disabled = false;
 	};
 	chg.appendChild(chgApply);
@@ -471,7 +491,7 @@ RENDER.control = (el, entering) => {
 		if (a >= b) return toast('Нижняя граница должна быть меньше верхней', true);
 		if (a === lo0 && b === hi0) return toast('Уже установлено');
 		btn.disabled = true;
-		await runCommand('SET_BATTERY_PROTECTION_RANGE', { lowerSoc: a, upperSoc: b }, `Защита батареи: ${a}–${b}%`);
+		await runCommand('SET_BATTERY_PROTECTION_RANGE', { lowerSoc: a, upperSoc: b }, t('Защита батареи: {0}–{1}%', a, b));
 		btn.disabled = false;
 	};
 	prot.appendChild(protApply);
@@ -483,7 +503,7 @@ RENDER.control = (el, entering) => {
 		btn.classList.add('busy');
 		try {
 			await invoke('set_schedule_enabled', { deviceId: String(s.deviceId), enabled: v });
-			schedule.enabled = v; toast(`Расписание ${v ? 'включено' : 'выключено'}`);
+			schedule.enabled = v; toast(t(v ? 'Расписание включено' : 'Расписание выключено'));
 		} catch (e) { btn.set(!v); toast(String(e), true); }
 		btn.classList.remove('busy');
 	});
@@ -491,11 +511,23 @@ RENDER.control = (el, entering) => {
 	schRow.appendChild(stg);
 	sch.appendChild(schRow);
 
+	// screen and lights: readable from the cloud, but its API doesn't accept these commands yet
+	const LIGHT = { 255: ['Выкл', '#3a3f48'], 0: ['Белый', '#f4f4f4'], 1: ['Красный', '#ff4d5e'], 2: ['Оранжевый', '#ff9a3c'], 3: ['Жёлтый', '#ffd84a'], 4: ['Зелёный', '#3ddc84'], 5: ['Бирюзовый', '#2ee6d6'], 6: ['Синий', '#3d8bff'], 7: ['Фиолетовый', '#a66bff'] };
+	const lightRow = (label, v) => {
+		const [name, c] = LIGHT[v] ?? [v == null ? '—' : String(v), '#555'];
+		return `<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico"><span class="swatch" style="--c:${c};width:18px;height:18px"></span></div><div><div class="label">${label}</div></div></div><span class="ctl-power">${name}</span></div>`;
+	};
+	const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
+	const scr = card(`<h3>Экран и подсветка <span class="beta">бета</span></h3><p class="sub">Текущие настройки станции. Менять их облачный API Gendome пока не даёт, это делается в приложении Gendome.</p>
+		<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico">${ICON.sun}</div><div><div class="label">Яркость экрана</div></div></div><span class="ctl-power">${pct(s.screenBrightness)}</span></div>
+		${lightRow('Подсветка сверху', s.topLight)}${lightRow('Подсветка снизу', s.bottomLight)}
+		<div class="ctl-row"><div class="ctl-left"><div class="ctl-ico">${ICON.sun}</div><div><div class="label">Яркость подсветки</div></div></div><span class="ctl-power">${pct(s.lightBrightness)}</span></div>`);
+
 	const grid = h('<div class="grid g2 stagger" style="align-items:start"></div>');
 	const left = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');
 	left.appendChild(outs); left.appendChild(sch);
 	const right = h('<div class="grid" style="align-content:start;grid-template-columns:minmax(0,1fr)"></div>');
-	right.appendChild(chg); right.appendChild(prot);
+	right.appendChild(chg); right.appendChild(prot); right.appendChild(scr);
 	grid.appendChild(left); grid.appendChild(right);
 	el.appendChild(grid);
 };
@@ -510,10 +542,18 @@ RENDER.battery = (el) => {
 	const top = h('<div class="grid g4 stagger"></div>');
 	const max = cells.length ? Math.max(...cells) : null, min = cells.length ? Math.min(...cells) : null;
 	top.appendChild(stat(ICON.cell, 'Заряд', s.soc != null ? `${s.soc}<small>%</small>` : '—', s.mode === 'charging' ? 'заряжается' : s.mode === 'discharging' ? 'разряжается' : 'ожидание'));
-	top.appendChild(stat(ICON.bolt, 'Напряжение', s.packVoltage != null ? `${s.packVoltage.toFixed(2)}<small>В</small>` : '—', `сумма ${cells.length} ячеек`, true));
-	top.appendChild(stat(ICON.cell, 'Мин / макс', min != null ? `${min.toFixed(3)}<small>–${max.toFixed(3)} В</small>` : '—', 'по ячейкам', true));
-	top.appendChild(stat(ICON.shield, 'Разброс', s.cellDeltaMv != null ? `${s.cellDeltaMv}<small>мВ</small>` : '—', s.cellDeltaMv == null ? '' : s.cellDeltaMv <= 30 ? 'отличная балансировка' : s.cellDeltaMv <= 80 ? 'в норме' : 'стоит понаблюдать', true));
+	top.appendChild(stat(ICON.bolt, 'Напряжение', s.packVoltage != null ? `${s.packVoltage.toFixed(2)}<small>${U.V}</small>` : '—', t('сумма {0} ячеек', cells.length), true));
+	top.appendChild(stat(ICON.cell, 'Мин / макс', min != null ? `${min.toFixed(3)}<small>–${max.toFixed(3)} ${U.V}</small>` : '—', 'по ячейкам', true));
+	top.appendChild(stat(ICON.shield, 'Разброс', s.cellDeltaMv != null ? `${s.cellDeltaMv}<small>${U.mV}</small>` : '—', s.cellDeltaMv == null ? '' : s.cellDeltaMv <= 30 ? 'отличная балансировка' : s.cellDeltaMv <= 80 ? 'в норме' : 'стоит понаблюдать', true));
 	el.appendChild(top);
+
+	const tC = (v) => (v == null ? '—' : `${Math.round(v * 10) / 10}<small>°C</small>`);
+	const temps = h('<div class="grid g4 mt14 stagger"></div>');
+	temps.appendChild(stat(ICON.cell, 'Батарея', tC(s.tempBattery), s.tempCellMin != null ? t('ячейки {0}–{1} °C', s.tempCellMin, s.tempCellMax) : '', true));
+	temps.appendChild(stat(ICON.sun, 'Солнечный контроллер', tC(s.tempMppt), 'температура MPPT', true));
+	temps.appendChild(stat(ICON.grid, 'Окружающая среда', tC(s.tempAmbient), 'датчик температуры станции', true));
+	temps.appendChild(stat(ICON.bolt, 'Ток батареи', s.batteryCurrent != null ? `${s.batteryCurrent}<small>${t('А')}</small>` : '—', 'плюс — разряд, минус — заряд', true));
+	el.appendChild(temps);
 
 	const c = card(`<h3>Ячейки <span class="beta">бета</span></h3><p class="sub">Расшифровка неофициальная: Gendome не публикует описание этих полей. Шкала от 3,0 до 3,65 В.</p>`, 'mt14');
 	if (!cells.length) c.appendChild(h('<p class="hint">Станция не передала напряжения ячеек.</p>'));
@@ -552,9 +592,9 @@ async function checkUpdates(manual = false) {
 		const was = updateInfo?.newer ? updateInfo.version : null;
 		updateInfo = { version: j.tag_name.replace(/^v/, ''), newer: newerThan(j.tag_name, appVersion), url: asset?.browser_download_url ?? j.html_url, notes: j.body ?? '' };
 		$('#updBadge').hidden = !updateInfo.newer;
-		if (manual) toast(updateInfo.newer ? `Доступна версия ${updateInfo.version}` : 'У вас последняя версия');
+		if (manual) toast(updateInfo.newer ? t('Доступна версия {0}', updateInfo.version) : 'У вас последняя версия');
 		else if (updateInfo.newer && was !== updateInfo.version) {
-			invoke('notify_user', { title: 'Вышло обновление Gendome Flick', body: `Версия ${updateInfo.version}. Обновить можно в Настройках.` }).catch(() => {});
+			invoke('notify_user', { title: t('Вышло обновление Gendome Flick'), body: t('Версия {0}. Обновить можно в Настройках.', updateInfo.version) }).catch(() => {});
 		}
 	} catch { if (manual) toast('Не удалось проверить обновления', true); }
 }
@@ -570,18 +610,18 @@ function releaseNotesHtml(body = '') {
 }
 function updatesCard(el) {
 	const up = card('<h3>Обновления</h3><p class="sub">Новые версии выходят на GitHub. Приложение проверяет их при запуске и каждые 6 часов, а ставит само, без удаления старой версии.</p>');
-	const urow = h(`<div class="card-row" style="border:0;padding:0;margin:0"><div><div class="label">Версия <span class="num">${esc(appVersion || '—')}</span></div><div class="hint">${updateInfo ? (updateInfo.newer ? `Доступна версия ${esc(updateInfo.version)}` : 'У вас последняя версия') : 'Ещё не проверялось'}</div></div></div>`);
+	const urow = h(`<div class="card-row" style="border:0;padding:0;margin:0"><div><div class="label">Версия <span class="num">${esc(appVersion || '—')}</span></div><div class="hint">${updateInfo ? (updateInfo.newer ? t('Доступна версия {0}', esc(updateInfo.version)) : 'У вас последняя версия') : 'Ещё не проверялось'}</div></div></div>`);
 	const chk = h(`<button class="btn ghost sm">${ICON.refresh}Проверить</button>`);
 	chk.onclick = async () => { chk.disabled = true; await checkUpdates(true); chk.disabled = false; RENDER.settings(el); };
 	urow.appendChild(chk); up.appendChild(urow);
 	if (updateInfo?.newer) {
-		const box = h(`<div class="update-box"><div style="flex:1"><div class="label">Вышла версия ${esc(updateInfo.version)}</div>${releaseNotesHtml(updateInfo.notes)}</div></div>`);
+		const box = h(`<div class="update-box"><div style="flex:1"><div class="label">${t('Вышла версия {0}', esc(updateInfo.version))}</div>${releaseNotesHtml(updateInfo.notes)}</div></div>`);
 		const dl = h(`<button class="btn primary sm">Обновить</button>`);
 		dl.onclick = async () => {
 			if (!/\.exe$/i.test(updateInfo.url)) return invoke('open_url', { url: updateInfo.url });
 			dl.disabled = true; dl.textContent = 'Скачиваю и устанавливаю…';
 			try { await invoke('update_install', { url: updateInfo.url }); }
-			catch (e) { toast(`Не удалось обновить: ${e}`, true); dl.disabled = false; dl.textContent = 'Обновить'; }
+			catch (e) { toast(t('Не удалось обновить: {0}', e), true); dl.disabled = false; dl.textContent = 'Обновить'; }
 		};
 		box.appendChild(dl); up.appendChild(box);
 	}
@@ -604,7 +644,7 @@ RENDER.settings = async (el) => {
 	const p = snap.profile || {};
 	const acc = card('<h3>Аккаунт Gendome</h3>');
 	if (snap.loggedIn) {
-		acc.appendChild(row(esc(p.email || p.username || 'Вход выполнен'), p.region ? `Регион ${esc(p.region)}` : '', (() => {
+		acc.appendChild(row(esc(p.email || p.username || 'Вход выполнен'), p.region ? t('Регион {0}', esc(p.region)) : '', (() => {
 			const b = h('<button class="btn ghost sm">Выйти</button>');
 			b.onclick = async () => {
 				if (!(await confirmSheet('Выйти из аккаунта?', 'Приложение перестанет получать данные станции, пока вы снова не войдёте.', 'Выйти', true))) return;
@@ -628,10 +668,13 @@ RENDER.settings = async (el) => {
 	const app = card('<h3>Приложение</h3>');
 	let auto = false; try { auto = await invoke('autostart_get'); } catch {}
 	app.appendChild(row('Запуск вместе с Windows', 'Сразу в трей, без окна', toggle(auto, async (v, b) => { try { b.set(await invoke('autostart_set', { enabled: v })); } catch (e) { b.set(!v); toast(String(e), true); } })));
+	const langSel = h(`<select class="textbox" style="min-width:170px">${LANGS.map(([c, n]) => `<option value="${c}" ${c === lang ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
+	langSel.onchange = () => { setLang(langSel.value); location.reload(); };
+	app.appendChild(row('Язык интерфейса', 'Окно перезапустится', langSel));
 	app.appendChild(row('Закрытие окна сворачивает в трей', 'Иначе крестик закрывает приложение', toggle(settings.closeToTray !== false, (v) => saveSettings({ closeToTray: v }))));
 	const pollSeg = seg([{ v: 60, label: '1 мин' }, { v: 120, label: '2 мин' }, { v: 300, label: '5 мин' }], settings.pollSecs || 60, (v) => saveSettings({ pollSecs: v }));
 	app.appendChild(row('Обновлять данные', 'Чаще раза в минуту облако не даёт', pollSeg));
-	const quit = h('<button class="btn danger sm">Выйти</button>'); quit.onclick = () => invoke('app_quit');
+	const quit = h('<button class="btn danger sm">Закрыть</button>'); quit.onclick = () => invoke('app_quit');
 	app.appendChild(row('Закрыть Gendome Flick', 'Значок исчезнет из трея', quit));
 	left.appendChild(app);
 	left.appendChild(updatesCard(el));
@@ -639,7 +682,7 @@ RENDER.settings = async (el) => {
 	// notifications
 	const nt = card('<h3>Уведомления</h3><p class="sub">Приходят, даже когда окно закрыто и приложение в трее</p>');
 	nt.appendChild(row('Пропала / вернулась сеть <span class="beta">бета</span>', 'По напряжению на входе станции', toggle(settings.notifyGrid !== false, (v) => saveSettings({ notifyGrid: v }))));
-	nt.appendChild(row('Низкий заряд', `Когда заряд опускается ниже ${settings.lowThreshold ?? 20}%`, toggle(settings.notifyLow !== false, (v) => saveSettings({ notifyLow: v }))));
+	nt.appendChild(row('Низкий заряд', t('Когда заряд опускается ниже {0}%', settings.lowThreshold ?? 20), toggle(settings.notifyLow !== false, (v) => saveSettings({ notifyLow: v }))));
 	const thr = range({ min: 5, max: 60, step: 5, value: settings.lowThreshold ?? 20, unit: '%', onChange: (v) => { saveSettings({ lowThreshold: v }); RENDER.settings(el); } });
 	const thrRow = h('<div class="card-row"></div>'); thrRow.appendChild(thr); nt.appendChild(thrRow);
 	nt.appendChild(row('Станция полностью заряжена', '', toggle(!!settings.notifyFull, (v) => saveSettings({ notifyFull: v }))));
@@ -698,7 +741,9 @@ function onSnapshot(s) {
 }
 
 async function boot() {
+	startAutoTranslate(document.body);
 	if (isTauri) {
+		invoke('set_strings', { strings: nativeStrings() }).catch(() => {});
 		await T.event.listen('snapshot', (e) => onSnapshot(e.payload));
 		try { onSnapshot(await invoke('get_snapshot')); } catch {}
 	} else {

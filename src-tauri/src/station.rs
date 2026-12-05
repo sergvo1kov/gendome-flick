@@ -11,6 +11,7 @@ use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Notify;
 
 use crate::cloud::{now_ms, Cloud, CloudError};
+use crate::i18n::{tr, trf};
 use crate::tray;
 
 pub const MIN_POLL_SECS: u64 = 60;
@@ -246,6 +247,17 @@ pub fn summarize(dev: &Value) -> Value {
         "cellDeltaMv": delta,
         "wifiVersion": dev.get("wifiVersion").or_else(|| s("wifiVersion")),
         "mcuVersion": dev.get("mcuVersion").or_else(|| s("mcuVersion")),
+        // device settings and sensors (data point numbers match the station's own protocol)
+        "screenBrightness": num(r("8")),
+        "lightBrightness": num(r("25")),
+        "topLight": num(r("181")),
+        "bottomLight": num(r("182")),
+        "tempBattery": num(r("81")),
+        "tempCellMax": num(r("86")),
+        "tempCellMin": num(r("87")),
+        "tempMppt": num(r("48")),
+        "tempAmbient": num(r("163")),
+        "batteryCurrent": num(r("84")),
         "updateTime": update_time,
         "updatedAt": parse_utc(update_time),
     })
@@ -344,7 +356,7 @@ pub async fn poll_loop(app: AppHandle) {
 /* ------------------------------ notifications ------------------------------ */
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
-    let _ = app.notification().builder().title(title).body(body).show();
+    let _ = app.notification().builder().title(tr(title)).body(body).show();
 }
 
 fn notify_changes(app: &AppHandle, sh: &Shared, now: &Value) {
@@ -359,28 +371,28 @@ fn notify_changes(app: &AppHandle, sh: &Shared, now: &Value) {
 
     if cfg.notify_offline {
         match (flag(&prev, "online"), flag(now, "online")) {
-            (Some(true), Some(false)) => notify(app, "Станция не на связи", "Gendome перестала отвечать облаку: нет Wi-Fi или интернета."),
-            (Some(false), Some(true)) => notify(app, "Станция снова на связи", "Данные Gendome опять обновляются."),
+            (Some(true), Some(false)) => notify(app, "Станция не на связи", &tr("Gendome перестала отвечать облаку: нет Wi-Fi или интернета.")),
+            (Some(false), Some(true)) => notify(app, "Станция снова на связи", &tr("Данные Gendome опять обновляются.")),
             _ => {}
         }
     }
     if cfg.notify_grid && flag(now, "online") == Some(true) {
         match (flag(&prev, "gridPresent"), flag(now, "gridPresent")) {
             (Some(true), Some(false)) => {
-                let s = soc(now).map(|s| format!(" Заряд {s}%.")).unwrap_or_default();
-                notify(app, "Пропала сеть", &format!("Станция больше не получает питание от сети.{s}"))
+                let s = soc(now).map(|s| format!(" {}", trf("Заряд {0}%.", &[&s]))).unwrap_or_default();
+                notify(app, "Пропала сеть", &format!("{}{s}", tr("Станция больше не получает питание от сети.")))
             }
-            (Some(false), Some(true)) => notify(app, "Сеть вернулась", "На вход станции снова пришло напряжение."),
+            (Some(false), Some(true)) => notify(app, "Сеть вернулась", &tr("На вход станции снова пришло напряжение.")),
             _ => {}
         }
     }
     if let (Some(a), Some(b)) = (soc(&prev), soc(now)) {
         let th = cfg.low_threshold as i64;
         if cfg.notify_low && a >= th && b < th {
-            notify(app, "Низкий заряд станции", &format!("Осталось {b}%."));
+            notify(app, "Низкий заряд станции", &trf("Осталось {0}%.", &[&b]));
         }
         if cfg.notify_full && a < 100 && b >= 100 {
-            notify(app, "Станция заряжена", "Заряд 100%.");
+            notify(app, "Станция заряжена", &trf("Заряд {0}%.", &[&100]));
         }
     }
 }
