@@ -341,5 +341,9 @@ export default {
 	"Прикуриватель": "Mechero",
 	"Автомобильный разъём 12 В": "Toma de coche 12 V",
 	"RV 12 В": "RV 12 V",
-	"Выход RV / XT60, 12 В": "Salida RV / XT60, 12 V"
+	"Выход RV / XT60, 12 В": "Salida RV / XT60, 12 V",
+	"Цвет фона": "Color de fondo",
+	"Индиго": "Índigo",
+	"Ночь": "Noche",
+	"Ровный": "Liso"
 };

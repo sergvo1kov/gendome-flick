@@ -341,5 +341,9 @@ export default {
 	"Прикуриватель": "Car socket",
 	"Автомобильный разъём 12 В": "12 V car socket",
 	"RV 12 В": "RV 12 V",
-	"Выход RV / XT60, 12 В": "RV / XT60 output, 12 V"
+	"Выход RV / XT60, 12 В": "RV / XT60 output, 12 V",
+	"Цвет фона": "Background colour",
+	"Индиго": "Indigo",
+	"Ночь": "Night",
+	"Ровный": "Plain"
 };

@@ -341,5 +341,9 @@ export default {
 	"Прикуриватель": "Presa auto",
 	"Автомобильный разъём 12 В": "Presa accendisigari 12 V",
 	"RV 12 В": "RV 12 V",
-	"Выход RV / XT60, 12 В": "Uscita RV / XT60, 12 V"
+	"Выход RV / XT60, 12 В": "Uscita RV / XT60, 12 V",
+	"Цвет фона": "Colore di sfondo",
+	"Индиго": "Indaco",
+	"Ночь": "Notte",
+	"Ровный": "Uniforme"
 };

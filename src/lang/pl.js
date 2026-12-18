@@ -341,5 +341,9 @@ export default {
 	"Прикуриватель": "Gniazdo 12 V",
 	"Автомобильный разъём 12 В": "Gniazdo samochodowe 12 V",
 	"RV 12 В": "RV 12 V",
-	"Выход RV / XT60, 12 В": "Wyjście RV / XT60, 12 V"
+	"Выход RV / XT60, 12 В": "Wyjście RV / XT60, 12 V",
+	"Цвет фона": "Kolor tła",
+	"Индиго": "Indygo",
+	"Ночь": "Noc",
+	"Ровный": "Jednolity"
 };

@@ -58,13 +58,14 @@ const ICON = {
 };
 
 /* ------------------------------ appearance ------------------------------ */
-const LOOK_DEFAULT = { theme: 'dark', tint: 42, blur: 100, glow: 100, bg: 'flow' };
+const LOOK_DEFAULT = { theme: 'dark', tint: 42, blur: 100, glow: 100, bg: 'flow', palette: 'indigo' };
 const look = () => ({ ...LOOK_DEFAULT, ...store.get('look', {}) });
 const lightMq = matchMedia('(prefers-color-scheme: light)');
 function applyLook(l = look()) {
 	const root = document.documentElement;
 	root.classList.toggle('light', l.theme === 'light' || (l.theme === 'system' && lightMq.matches));
 	root.dataset.bg = l.bg;
+	root.dataset.palette = ['indigo', 'night', 'flat'].includes(l.palette) ? l.palette : 'indigo';
 	root.style.setProperty('--blur-k', (l.blur / 100).toFixed(2));
 	root.style.setProperty('--tint-a', (l.tint / 100).toFixed(2));
 	root.style.setProperty('--blob-k', (l.glow / 100).toFixed(2));
@@ -79,8 +80,6 @@ function setAccentRgb(r, g, b, r2, g2, b2) {
 	s.setProperty('--accent', `rgb(${r}, ${g}, ${b})`);
 	s.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
 	s.setProperty('--accent-2', `rgb(${r2}, ${g2}, ${b2})`);
-	s.setProperty('--blob1', `rgb(${r}, ${g}, ${b})`);
-	s.setProperty('--blob2', `rgb(${r2}, ${g2}, ${b2})`);
 }
 function accentFor(sum) {
 	if (!sum || sum.soc == null) return setAccentRgb(46, 210, 160, 255, 181, 71);
@@ -136,8 +135,8 @@ function range({ min, max, step = 1, value, fmt = (v) => v, unit = '', onInput, 
 	return wrap;
 }
 function card(inner = '', cls = '') { return h(`<div class="glass lit card ${cls}">${inner}</div>`); }
-function row(label, hint, control) {
-	const r = h(`<div class="card-row"><div><div class="label">${label}</div>${hint ? `<div class="hint">${hint}</div>` : ''}</div></div>`);
+function row(label, hint, control, cls = '') {
+	const r = h(`<div class="card-row ${cls}"><div><div class="label">${label}</div>${hint ? `<div class="hint">${hint}</div>` : ''}</div></div>`);
 	if (control) r.appendChild(control);
 	return r;
 }
@@ -895,9 +894,10 @@ RENDER.settings = async (el) => {
 	const l = look();
 	const ap = card('<h3>Внешний вид</h3>');
 	ap.appendChild(row('Тема', '', seg([{ v: 'dark', label: 'Тёмная' }, { v: 'light', label: 'Светлая' }, { v: 'system', label: 'Системная' }], l.theme, (v) => setLook({ theme: v }))));
-	ap.appendChild(row('Фон', '', seg([{ v: 'flow', label: 'Поток' }, { v: 'aurora', label: 'Сияние' }, { v: 'pulse', label: 'Пульс' }, { v: 'orbit', label: 'Орбита' }], l.bg, (v) => setLook({ bg: v }))));
+	ap.appendChild(row('Цвет фона', '', seg([{ v: 'indigo', label: 'Индиго' }, { v: 'night', label: 'Ночь' }, { v: 'flat', label: 'Ровный' }], look().palette, (v) => setLook({ palette: v }))));
+	ap.appendChild(row('Фон', '', seg([{ v: 'flow', label: 'Поток' }, { v: 'aurora', label: 'Сияние' }, { v: 'pulse', label: 'Пульс' }, { v: 'orbit', label: 'Орбита' }], l.bg, (v) => setLook({ bg: v })), 'glow-only'));
 	const tintR = h('<div class="card-row"><div class="label" style="min-width:150px">Затемнение</div></div>'); tintR.appendChild(range({ min: 0, max: 90, value: l.tint, unit: '%', onInput: (v) => setLook({ tint: v }) })); ap.appendChild(tintR);
-	const glowR = h('<div class="card-row"><div class="label" style="min-width:150px">Свечение фона</div></div>'); glowR.appendChild(range({ min: 0, max: 150, value: l.glow, unit: '%', onInput: (v) => setLook({ glow: v }) })); ap.appendChild(glowR);
+	const glowR = h('<div class="card-row glow-only"><div class="label" style="min-width:150px">Свечение фона</div></div>'); glowR.appendChild(range({ min: 0, max: 150, value: l.glow, unit: '%', onInput: (v) => setLook({ glow: v }) })); ap.appendChild(glowR);
 	left.appendChild(ap);
 
 	// about
